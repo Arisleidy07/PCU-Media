@@ -67,6 +67,27 @@ async function commitInChunks(docs, apply) {
   }
 }
 
+// Clave del documento de orden personalizado.
+// Firestore no admite "/" ni IDs tipo __x__ en documentos, por eso se codifica.
+function orderKey(folder) {
+  return folder ? encodeURIComponent(folder) : "_root";
+}
+
+// Lee el orden guardado (formato nuevo o, si existe, el formato anterior)
+async function readOrder(folder) {
+  try {
+    const doc = await db.collection("order").doc(orderKey(folder)).get();
+    if (doc.exists) return { ref: doc.ref, order: doc.data().order || [] };
+    if (folder && !folder.includes("/") && !/^__.*__$/.test(folder)) {
+      const legacy = await db.collection("order").doc(folder).get();
+      if (legacy.exists) return { ref: legacy.ref, order: legacy.data().order || [] };
+    }
+  } catch (e) {
+    console.error("Order read error:", e.message);
+  }
+  return { ref: null, order: [] };
+}
+
 // Busca documento de archivo por id o path
 async function findFileDoc({ id, path }) {
   if (id) {
@@ -378,9 +399,9 @@ app.post("/register-file", async (req, res) => {
 app.get("/files", async (req, res) => {
   try {
     const folderPath = String(req.query.path || "");
-    const [snapshot, orderDoc] = await Promise.all([
+    const [snapshot, saved] = await Promise.all([
       db.collection("files").where("folder", "==", folderPath).get(),
-      db.collection("order").doc(folderPath || "__root__").get(),
+      readOrder(folderPath),
     ]);
 
     const files = [];
@@ -412,7 +433,7 @@ app.get("/files", async (req, res) => {
     });
 
     let orderApplied = false;
-    const order = orderDoc.exists ? orderDoc.data().order || [] : [];
+    const order = saved.order;
     if (order.length) {
       const idx = new Map();
       order.forEach((k, i) => idx.set(String(k), i));
@@ -645,13 +666,11 @@ app.post("/folder/rename", async (req, res) => {
     });
 
     // 4) Mover orden personalizado si existía
-    const orderDoc = await db.collection("order").doc(folderPath).get();
-    if (orderDoc.exists) {
-      const order = (orderDoc.data().order || []).map((k) =>
-        replacePrefix(k, folderPath, newPath),
-      );
-      await db.collection("order").doc(newPath).set({ order });
-      await orderDoc.ref.delete();
+    const saved = await readOrder(folderPath);
+    if (saved.ref) {
+      const order = saved.order.map((k) => replacePrefix(k, folderPath, newPath));
+      await db.collection("order").doc(orderKey(newPath)).set({ order });
+      await saved.ref.delete().catch(() => {});
     }
 
     res.json({ success: true, name: newName, path: newPath });
@@ -698,7 +717,7 @@ app.post("/order", async (req, res) => {
     }
     await db
       .collection("order")
-      .doc(String(folder || "") || "__root__")
+      .doc(orderKey(String(folder || "")))
       .set({ order: order.map(String) });
     res.json({ success: true });
   } catch (error) {
