@@ -1,24 +1,25 @@
-// PCU Media Backend Server - Firebase Storage Version
+// PCU Media API — Firebase Storage + Firestore (Vercel serverless / Express)
 const express = require("express");
 const multer = require("multer");
 const cors = require("cors");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 
-// Helper: genera URL de descarga permanente de Firebase Storage
+// ---------- Helpers ----------
+
+// URL de descarga permanente de Firebase Storage (con token)
 function firebaseUrl(bucketName, filePath, token) {
   return `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(filePath)}?alt=media&token=${token}`;
 }
 
-// Helper: obtiene la URL de descarga de un archivo existente en Storage
+// Obtiene (o crea) la URL de descarga con token de un archivo existente
 async function getDownloadUrl(fileRef) {
   const [metadata] = await fileRef.getMetadata();
   const token =
     metadata.metadata && metadata.metadata.firebaseStorageDownloadTokens;
   if (token) {
-    return firebaseUrl(fileRef.bucket.name, fileRef.name, token);
+    return firebaseUrl(fileRef.bucket.name, fileRef.name, String(token).split(",")[0]);
   }
-  // Si no tiene token, asignar uno nuevo
   const newToken = crypto.randomUUID();
   await fileRef.setMetadata({
     metadata: { firebaseStorageDownloadTokens: newToken },
@@ -26,9 +27,86 @@ async function getDownloadUrl(fileRef) {
   return firebaseUrl(fileRef.bucket.name, fileRef.name, newToken);
 }
 
-const app = express();
+// Nombre válido para archivo o carpeta (sin separadores ni nombres reservados)
+function validName(name) {
+  const s = String(name || "").trim();
+  if (!s || s.length > 180) return false;
+  if (s === "." || s === "..") return false;
+  if (/[\/\\\u0000-\u001f]/.test(s)) return false;
+  return true;
+}
 
-// Lazy initialization para Firebase Admin (compatible con Vercel serverless)
+// Ruta relativa válida (carpetas o archivos), sin "..", sin "/" inicial
+function validPath(p, { allowEmpty = false } = {}) {
+  const s = String(p == null ? "" : p);
+  if (!s) return allowEmpty;
+  if (s.startsWith("/") || s.endsWith("/") || s.length > 1024) return false;
+  return s.split("/").every((seg) => validName(seg));
+}
+
+// Cabecera Content-Disposition segura (ASCII + UTF-8)
+function contentDisposition(name, type = "attachment") {
+  const clean = String(name || "archivo").replace(/[\r\n"]/g, "");
+  const ascii = clean.replace(/[^\x20-\x7e]/g, "_") || "archivo";
+  return `${type}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(clean)}`;
+}
+
+function typeFromMime(mt) {
+  const m = String(mt || "");
+  if (m.startsWith("video/")) return "video";
+  if (m.startsWith("image/")) return "image";
+  return "document";
+}
+
+// Ejecuta operaciones en lotes (Firestore permite máx. 500 por batch)
+async function commitInChunks(docs, apply) {
+  for (let i = 0; i < docs.length; i += 450) {
+    const batch = db.batch();
+    docs.slice(i, i + 450).forEach((d) => apply(batch, d));
+    await batch.commit();
+  }
+}
+
+// Busca documento de archivo por id o path
+async function findFileDoc({ id, path }) {
+  if (id) {
+    const doc = await db.collection("files").doc(String(id)).get();
+    return doc.exists ? doc : null;
+  }
+  if (path) {
+    const snap = await db
+      .collection("files")
+      .where("path", "==", String(path))
+      .limit(1)
+      .get();
+    return snap.empty ? null : snap.docs[0];
+  }
+  return null;
+}
+
+// Extrae la ruta del objeto desde una URL de Firebase Storage de nuestro bucket
+function pathFromStorageUrl(url) {
+  try {
+    const u = new URL(String(url));
+    if (u.protocol !== "https:") return null;
+    if (u.hostname === "firebasestorage.googleapis.com") {
+      const m = u.pathname.match(/^\/v0\/b\/([^/]+)\/o\/(.+)$/);
+      if (!m || m[1] !== bucket.name) return null;
+      return decodeURIComponent(m[2]);
+    }
+    if (u.hostname === "storage.googleapis.com") {
+      const parts = u.pathname.split("/").filter(Boolean);
+      if (parts[0] !== bucket.name) return null;
+      return decodeURIComponent(parts.slice(1).join("/"));
+    }
+  } catch (_) {}
+  return null;
+}
+
+const app = express();
+app.disable("x-powered-by");
+
+// ---------- Firebase Admin (inicialización perezosa) ----------
 let bucket, db;
 let corsConfigured = false;
 
@@ -46,6 +124,9 @@ async function configureBucketCors() {
         responseHeader: [
           "Content-Type",
           "Content-Disposition",
+          "Content-Length",
+          "Content-Range",
+          "Accept-Ranges",
           "Cache-Control",
           "Expires",
           "Last-Modified",
@@ -65,9 +146,6 @@ async function configureBucketCors() {
         maxAgeSeconds: 3600,
       },
     ]);
-    console.log(
-      `Storage CORS configured for bucket ${bucket.name}: ${origins.join(", ")}`,
-    );
   } catch (error) {
     corsConfigured = false;
     console.error("Could not configure Storage CORS:", error.message);
@@ -89,18 +167,15 @@ function initFirebase() {
 
   if (!projectId || !clientEmail || !privateKeyRaw || !storageBucket) {
     throw new Error(
-      "Faltan variables de entorno de Firebase Admin. Requiere FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY y FIREBASE_STORAGE_BUCKET.",
+      "Faltan variables de entorno de Firebase Admin (FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY, FIREBASE_STORAGE_BUCKET).",
     );
   }
-
-  // Vercel guarda saltos de linea como \n, hay que convertirlos a saltos reales
-  const privateKey = privateKeyRaw.replace(/\\n/g, "\n");
 
   admin.initializeApp({
     credential: admin.credential.cert({
       projectId,
       clientEmail,
-      privateKey,
+      privateKey: privateKeyRaw.replace(/\\n/g, "\n"),
     }),
     storageBucket,
   });
@@ -110,63 +185,81 @@ function initFirebase() {
   configureBucketCors();
 }
 
-// Middleware para inicializar Firebase en la primera request
 app.use((req, res, next) => {
   if (!bucket || !db) {
     try {
       initFirebase();
     } catch (error) {
+      console.error("Firebase init error:", error.message);
       return res
         .status(500)
-        .json({ error: "Firebase initialization failed: " + error.message });
+        .json({ error: "El servidor no pudo conectarse al almacenamiento." });
     }
   }
   next();
 });
 
-// Middleware para quitar prefijo /api cuando llega mediante rewrite en Vercel
+// Quitar prefijo /api cuando llega mediante rewrite en Vercel
 app.use((req, _res, next) => {
-  if (req.url.startsWith("/api/")) {
-    req.url = req.url.slice(4); // quita '/api'
-  } else if (req.url === "/api") {
-    req.url = "/";
-  }
+  if (req.url.startsWith("/api/")) req.url = req.url.slice(4);
+  else if (req.url === "/api") req.url = "/";
   next();
 });
 
 app.use(cors());
-app.use(express.json({ limit: "50mb" }));
-app.use(express.urlencoded({ extended: true, limit: "50mb" }));
+app.use(express.json({ limit: "2mb" }));
+app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 
-// Configuración de multer para subida de archivos (memoria temporal)
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: {
-    fileSize: 100 * 1024 * 1024, // 100MB límite
-  },
+// Las respuestas de la API nunca deben quedar en caché del navegador/SW
+app.use((req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  next();
 });
 
-// Rutas de la API
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 100 * 1024 * 1024 },
+});
 
-app.get("/health", async (req, res) => {
+// ---------- Rutas ----------
+
+app.get("/health", (req, res) => {
+  res.json({
+    ok: true,
+    message: "PCU Media API funcionando",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Resumen de la biblioteca (conteos agregados, sin leer todos los documentos)
+app.get("/stats", async (req, res) => {
   try {
+    const files = db.collection("files");
+    const [all, videos, images, folders] = await Promise.all([
+      files.count().get(),
+      files.where("type", "==", "video").count().get(),
+      files.where("type", "==", "image").count().get(),
+      db.collection("folders").count().get(),
+    ]);
     res.json({
-      ok: true,
-      message: "PCU Media API con Firebase Storage funcionando",
-      timestamp: new Date().toISOString(),
+      files: all.data().count,
+      videos: videos.data().count,
+      images: images.data().count,
+      folders: folders.data().count,
     });
-  } catch (e) {
-    res.status(500).json({ ok: false, error: String(e.message || e) });
+  } catch (error) {
+    console.error("Error getting stats:", error);
+    res.status(500).json({ error: "No se pudo obtener el resumen" });
   }
 });
 
-// Subir archivos a Firebase Storage
+// Subida vía servidor (respaldo cuando el cliente no puede subir directo)
 app.post(
   "/upload",
   (req, res, next) => {
     upload.array("files")(req, res, (err) => {
       if (err) {
-        console.error("Multer error:", err);
         return res
           .status(400)
           .json({ error: "Error procesando archivos: " + err.message });
@@ -176,63 +269,45 @@ app.post(
   },
   async (req, res) => {
     try {
-      const folderPath = req.query.dest || req.body.dest || "";
-      const uploadedFiles = [];
-
+      const folderPath = String(req.query.dest || req.body.dest || "");
+      if (!validPath(folderPath, { allowEmpty: true })) {
+        return res.status(400).json({ error: "Carpeta de destino no válida" });
+      }
       if (!req.files || req.files.length === 0) {
         return res.status(400).json({ error: "No se recibieron archivos" });
       }
 
-      console.log("Upload request:", {
-        folderPath,
-        fileCount: req.files.length,
-        files: req.files.map((f) => f.originalname),
-      });
-
+      const uploadedFiles = [];
       for (const file of req.files) {
-        const fileName = `${Date.now()}_${file.originalname}`;
+        const original = validName(file.originalname)
+          ? file.originalname
+          : "archivo";
+        const fileName = `${Date.now()}_${original}`;
         const filePath = folderPath ? `${folderPath}/${fileName}` : fileName;
-
         const token = crypto.randomUUID();
-        const blob = bucket.file(filePath);
-        const blobStream = blob.createWriteStream({
+        await bucket.file(filePath).save(file.buffer, {
+          resumable: false,
           metadata: {
             contentType: file.mimetype,
-            metadata: {
-              firebaseStorageDownloadTokens: token,
-            },
+            metadata: { firebaseStorageDownloadTokens: token },
           },
         });
-
-        await new Promise((resolve, reject) => {
-          blobStream.on("error", reject);
-          blobStream.on("finish", resolve);
-          blobStream.end(file.buffer);
-        });
-
         const publicUrl = firebaseUrl(bucket.name, filePath, token);
-
-        // Guardar metadata en Firestore
         const fileDoc = {
-          name: file.originalname,
-          fileName: fileName,
+          name: original,
+          fileName,
           path: filePath,
           url: publicUrl,
           size: file.size,
           mimetype: file.mimetype,
           folder: folderPath,
+          description: "",
           uploadDate: admin.firestore.FieldValue.serverTimestamp(),
-          type: file.mimetype.startsWith("image/")
-            ? "image"
-            : file.mimetype.startsWith("video/")
-              ? "video"
-              : "document",
+          type: typeFromMime(file.mimetype),
         };
-
         await db.collection("files").add(fileDoc);
-
         uploadedFiles.push({
-          name: file.originalname,
+          name: original,
           path: filePath,
           url: publicUrl,
           size: file.size,
@@ -240,70 +315,77 @@ app.post(
           type: fileDoc.type,
         });
       }
-
-      res.json({
-        success: true,
-        files: uploadedFiles,
-      });
+      res.json({ success: true, files: uploadedFiles });
     } catch (error) {
       console.error("Error uploading files:", error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: "No se pudieron subir los archivos" });
     }
   },
 );
 
-// Registrar metadata de archivo subido desde el cliente
+// Registrar un archivo subido directamente desde el cliente a Storage
 app.post("/register-file", async (req, res) => {
   try {
-    const { name, path, url, size, mimetype, folder } = req.body;
+    const { name, path, url, size, mimetype, folder, description } =
+      req.body || {};
     if (!name || !path || !url) {
       return res
         .status(400)
         .json({ error: "Faltan campos requeridos (name, path, url)" });
     }
-    const mt = mimetype || "";
-    const type = mt.startsWith("video/")
-      ? "video"
-      : mt.startsWith("image/")
-        ? "image"
-        : "document";
+    const folderPath = String(folder || "");
+    if (
+      !validName(name) ||
+      !validPath(path) ||
+      !validPath(folderPath, { allowEmpty: true }) ||
+      path.split("/").slice(0, -1).join("/") !== folderPath
+    ) {
+      return res.status(400).json({ error: "Ruta o nombre no válido" });
+    }
+    let host = "";
+    try {
+      const u = new URL(String(url));
+      host = u.protocol === "https:" ? u.hostname : "";
+    } catch (_) {}
+    if (
+      host !== "firebasestorage.googleapis.com" &&
+      host !== "storage.googleapis.com"
+    ) {
+      return res.status(400).json({ error: "URL de archivo no válida" });
+    }
+    const mt = String(mimetype || "application/octet-stream");
     const fileDoc = {
       name,
       fileName: path.split("/").pop(),
       path,
       url,
-      size: size || 0,
-      mimetype: mimetype || "application/octet-stream",
-      folder: folder || "",
+      size: Number(size) || 0,
+      mimetype: mt,
+      folder: folderPath,
+      description: String(description || "").slice(0, 2000),
       uploadDate: admin.firestore.FieldValue.serverTimestamp(),
-      type,
+      type: typeFromMime(mt),
     };
-    await db.collection("files").add(fileDoc);
-    res.json({ success: true });
+    const ref = await db.collection("files").add(fileDoc);
+    res.json({ success: true, id: ref.id });
   } catch (error) {
     console.error("Error registering file:", error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: "No se pudo registrar el archivo" });
   }
 });
 
-// Obtener archivos de una carpeta desde Firestore
+// Listar archivos de una carpeta (aplica el orden personalizado guardado)
 app.get("/files", async (req, res) => {
   try {
-    const folderPath = req.query.path || "";
+    const folderPath = String(req.query.path || "");
+    const [snapshot, orderDoc] = await Promise.all([
+      db.collection("files").where("folder", "==", folderPath).get(),
+      db.collection("order").doc(folderPath || "__root__").get(),
+    ]);
 
-    let query = db.collection("files");
-    if (folderPath) {
-      query = query.where("folder", "==", folderPath);
-    } else {
-      query = query.where("folder", "==", "");
-    }
-
-    const snapshot = await query.get();
     const files = [];
-
     snapshot.forEach((doc) => {
       const data = doc.data();
-      // Convertir Firestore Timestamp a ISO string
       let modified = null;
       if (data.uploadDate && data.uploadDate.toDate) {
         modified = data.uploadDate.toDate().toISOString();
@@ -315,363 +397,364 @@ app.get("/files", async (req, res) => {
         name: data.name,
         path: data.path,
         url: data.url,
-        size: data.size,
+        size: data.size || 0,
         mimetype: data.mimetype || "application/octet-stream",
-        modified: modified,
-        type: data.type,
+        modified,
+        type: data.type || typeFromMime(data.mimetype),
+        description: data.description || "",
       });
     });
 
-    // Ordenar por fecha descendente en memoria (evita necesitar composite index)
     files.sort((a, b) => {
       if (!a.modified) return 1;
       if (!b.modified) return -1;
       return new Date(b.modified) - new Date(a.modified);
     });
 
-    res.json({
-      path: folderPath,
-      files,
-      orderApplied: false,
-    });
+    let orderApplied = false;
+    const order = orderDoc.exists ? orderDoc.data().order || [] : [];
+    if (order.length) {
+      const idx = new Map();
+      order.forEach((k, i) => idx.set(String(k), i));
+      const rank = (f) =>
+        idx.has(f.path) ? idx.get(f.path) : idx.has(f.name) ? idx.get(f.name) : Infinity;
+      files.sort((a, b) => {
+        const ra = rank(a);
+        const rb = rank(b);
+        if (ra === rb) return 0;
+        return ra - rb;
+      });
+      orderApplied = true;
+    }
+
+    res.json({ path: folderPath, files, orderApplied });
   } catch (error) {
     console.error("Error getting files:", error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: "No se pudieron cargar los archivos" });
   }
 });
 
-// Eliminar archivo de Firebase Storage y Firestore
+// Eliminar archivo
 app.delete("/file", async (req, res) => {
   try {
-    const fileId = req.query.id;
-    const filePath = req.query.path;
-
-    if (!fileId && !filePath) {
-      return res
-        .status(400)
-        .json({ error: "Se requiere id o path del archivo" });
-    }
-
-    let fileDoc;
-    if (fileId) {
-      const doc = await db.collection("files").doc(fileId).get();
-      if (!doc.exists) {
-        return res.status(404).json({ error: "Archivo no encontrado" });
-      }
-      fileDoc = { id: doc.id, ...doc.data() };
-    } else {
-      // Buscar por path
-      const snapshot = await db
-        .collection("files")
-        .where("path", "==", filePath)
-        .get();
-      if (snapshot.empty) {
-        return res.status(404).json({ error: "Archivo no encontrado" });
-      }
-      const doc = snapshot.docs[0];
-      fileDoc = { id: doc.id, ...doc.data() };
-    }
-
-    // Eliminar de Firebase Storage
-    await bucket.file(fileDoc.path).delete();
-
-    // Eliminar de Firestore
-    await db.collection("files").doc(fileDoc.id).delete();
-
+    const doc = await findFileDoc({ id: req.query.id, path: req.query.path });
+    if (!doc) return res.status(404).json({ error: "Archivo no encontrado" });
+    const data = doc.data();
+    await bucket
+      .file(data.path)
+      .delete()
+      .catch((e) => {
+        if (e && e.code !== 404) throw e;
+      });
+    await doc.ref.delete();
     res.json({ success: true });
   } catch (error) {
     console.error("Error deleting file:", error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: "No se pudo eliminar el archivo" });
   }
 });
 
-// Renombrar archivo (acepta path o fileId)
+// Renombrar archivo
 app.post("/file/rename", async (req, res) => {
   try {
-    const { fileId, path, newName } = req.body;
-
+    const { fileId, path, newName, overwrite } = req.body || {};
     if ((!fileId && !path) || !newName) {
-      return res
-        .status(400)
-        .json({ error: "Faltan parámetros (path o fileId, y newName)" });
+      return res.status(400).json({ error: "Faltan parámetros" });
     }
-
-    let docRef, doc;
-    if (fileId) {
-      docRef = db.collection("files").doc(fileId);
-      doc = await docRef.get();
-    } else {
-      const snapshot = await db
-        .collection("files")
-        .where("path", "==", path)
-        .get();
-      if (snapshot.empty) {
-        return res.status(404).json({ error: "Archivo no encontrado" });
-      }
-      doc = snapshot.docs[0];
-      docRef = doc.ref;
+    if (!validName(newName)) {
+      return res.status(400).json({ error: "Nombre no válido" });
     }
-
-    if (!doc.exists && !doc.data) {
-      return res.status(404).json({ error: "Archivo no encontrado" });
-    }
+    const doc = await findFileDoc({ id: fileId, path });
+    if (!doc) return res.status(404).json({ error: "Archivo no encontrado" });
 
     const data = doc.data();
     const oldPath = data.path;
-    const folder = data.folder;
+    const folder = data.folder || "";
     const newPath = folder ? `${folder}/${newName}` : newName;
 
-    // Renombrar en Firebase Storage
-    await bucket.file(oldPath).move(bucket.file(newPath));
+    if (newPath !== oldPath) {
+      const [exists] = await bucket.file(newPath).exists();
+      if (exists) {
+        if (!overwrite) {
+          return res
+            .status(409)
+            .json({ error: "Ya existe un archivo con ese nombre" });
+        }
+        const other = await findFileDoc({ path: newPath });
+        await bucket.file(newPath).delete().catch(() => {});
+        if (other) await other.ref.delete();
+      }
+      await bucket.file(oldPath).move(bucket.file(newPath));
+    }
 
-    // Obtener URL de descarga del nuevo archivo
     const newUrl = await getDownloadUrl(bucket.file(newPath));
-    await docRef.update({
+    await doc.ref.update({
       name: newName,
       fileName: newName,
       path: newPath,
       url: newUrl,
     });
 
-    res.json({
-      success: true,
-      name: newName,
-      path: newPath,
-      url: newUrl,
-    });
+    res.json({ success: true, name: newName, path: newPath, url: newUrl });
   } catch (error) {
     console.error("Error renaming file:", error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: "No se pudo renombrar el archivo" });
+  }
+});
+
+// Guardar descripción de un archivo
+app.post("/file/description", async (req, res) => {
+  try {
+    const { fileId, path, description } = req.body || {};
+    const doc = await findFileDoc({ id: fileId, path });
+    if (!doc) return res.status(404).json({ error: "Archivo no encontrado" });
+    const text = String(description || "").slice(0, 2000);
+    await doc.ref.update({ description: text });
+    res.json({ success: true, description: text });
+  } catch (error) {
+    console.error("Error saving description:", error);
+    res.status(500).json({ error: "No se pudo guardar la descripción" });
   }
 });
 
 // Mover archivo a otra carpeta
 app.post("/file/move", async (req, res) => {
   try {
-    const { path: filePath, dest, overwrite } = req.body;
-
+    const { path: filePath, dest, overwrite } = req.body || {};
+    const destPath = String(dest || "");
     if (!filePath) {
       return res.status(400).json({ error: "Se requiere path del archivo" });
     }
-
-    // Buscar archivo en Firestore
-    const snapshot = await db
-      .collection("files")
-      .where("path", "==", filePath)
-      .get();
-    if (snapshot.empty) {
-      return res.status(404).json({ error: "Archivo no encontrado" });
+    if (!validPath(destPath, { allowEmpty: true })) {
+      return res.status(400).json({ error: "Carpeta de destino no válida" });
     }
-    const doc = snapshot.docs[0];
-    const data = doc.data();
-    const fileName = data.name || filePath.split("/").pop();
-    const newPath = dest ? `${dest}/${fileName}` : fileName;
+    const doc = await findFileDoc({ path: filePath });
+    if (!doc) return res.status(404).json({ error: "Archivo no encontrado" });
 
-    // Mover en Firebase Storage
+    // Conserva el nombre de almacenamiento original (evita colisiones)
+    const storageName = String(filePath).split("/").pop();
+    const newPath = destPath ? `${destPath}/${storageName}` : storageName;
+    if (newPath === filePath) {
+      return res.json({ success: true, path: newPath, url: doc.data().url });
+    }
+
+    const [exists] = await bucket.file(newPath).exists();
+    if (exists) {
+      if (!overwrite) {
+        return res
+          .status(409)
+          .json({ error: "Ya existe un archivo igual en esa carpeta" });
+      }
+      const other = await findFileDoc({ path: newPath });
+      await bucket.file(newPath).delete().catch(() => {});
+      if (other) await other.ref.delete();
+    }
+
     await bucket.file(filePath).move(bucket.file(newPath));
-
-    // Obtener URL de descarga del nuevo archivo
     const newUrl = await getDownloadUrl(bucket.file(newPath));
-    await doc.ref.update({
-      path: newPath,
-      folder: dest || "",
-      url: newUrl,
-    });
+    await doc.ref.update({ path: newPath, folder: destPath, url: newUrl });
 
     res.json({ success: true, path: newPath, url: newUrl });
   } catch (error) {
     console.error("Error moving file:", error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: "No se pudo mover el archivo" });
   }
 });
 
-// Renombrar carpeta
+// Documentos de archivos dentro de una carpeta y TODAS sus subcarpetas
+async function filesUnder(folderPath) {
+  const [direct, nested] = await Promise.all([
+    db.collection("files").where("folder", "==", folderPath).get(),
+    db
+      .collection("files")
+      .where("folder", ">=", folderPath + "/")
+      .where("folder", "<", folderPath + "/")
+      .get(),
+  ]);
+  return [...direct.docs, ...nested.docs];
+}
+
+function replacePrefix(value, oldPrefix, newPrefix) {
+  const v = String(value || "");
+  if (v === oldPrefix) return newPrefix;
+  if (v.startsWith(oldPrefix + "/")) return newPrefix + v.slice(oldPrefix.length);
+  return v;
+}
+
+// Renombrar carpeta (incluye subcarpetas y sus archivos)
 app.post("/folder/rename", async (req, res) => {
   try {
-    const { path: folderPath, newName } = req.body;
-
+    const { path: folderPath, newName } = req.body || {};
     if (!folderPath || !newName) {
       return res.status(400).json({ error: "Faltan parámetros" });
     }
-
+    if (!validPath(folderPath) || !validName(newName)) {
+      return res.status(400).json({ error: "Nombre no válido" });
+    }
     const parts = folderPath.split("/");
-    parts[parts.length - 1] = newName;
+    parts[parts.length - 1] = String(newName).trim();
     const newPath = parts.join("/");
-
-    // Mover todos los archivos en Storage que estén bajo esta carpeta
-    const [storageFiles] = await bucket.getFiles({ prefix: folderPath + "/" });
-    const movedFiles = [];
-    for (const file of storageFiles) {
-      const newFilePath = file.name.replace(folderPath, newPath);
-      await file.move(bucket.file(newFilePath));
-      const url = await getDownloadUrl(bucket.file(newFilePath));
-      movedFiles.push({ oldPath: file.name, newPath: newFilePath, url });
+    if (newPath === folderPath) {
+      return res.json({ success: true, name: newName, path: newPath });
     }
 
-    // Actualizar documentos de archivos en Firestore
-    const filesSnapshot = await db
-      .collection("files")
-      .where("folder", "==", folderPath)
+    const clash = await db
+      .collection("folders")
+      .where("path", "==", newPath)
+      .limit(1)
       .get();
-    const batch1 = db.batch();
-    filesSnapshot.forEach((doc) => {
+    if (!clash.empty) {
+      return res.status(409).json({ error: "Ya existe una carpeta con ese nombre" });
+    }
+
+    // 1) Mover objetos en Storage
+    const [storageFiles] = await bucket.getFiles({ prefix: folderPath + "/" });
+    const urlByNewPath = new Map();
+    for (const file of storageFiles) {
+      const target = replacePrefix(file.name, folderPath, newPath);
+      await file.move(bucket.file(target));
+      if (!target.endsWith("/.folder")) {
+        urlByNewPath.set(target, await getDownloadUrl(bucket.file(target)));
+      }
+    }
+
+    // 2) Actualizar documentos de archivos (carpeta y subcarpetas)
+    const fileDocs = await filesUnder(folderPath);
+    await commitInChunks(fileDocs, (batch, doc) => {
       const data = doc.data();
-      const newFilePath = data.path.replace(folderPath, newPath);
-      const moved = movedFiles.find((m) => m.newPath === newFilePath);
-      const newUrl = moved ? moved.url : data.url;
-      batch1.update(doc.ref, {
-        path: newFilePath,
-        folder: newPath,
-        url: newUrl,
+      const p = replacePrefix(data.path, folderPath, newPath);
+      batch.update(doc.ref, {
+        path: p,
+        folder: replacePrefix(data.folder, folderPath, newPath),
+        url: urlByNewPath.get(p) || data.url,
       });
     });
-    await batch1.commit();
 
-    // Actualizar subcarpetas en Firestore
+    // 3) Actualizar documentos de carpetas
     const allFolders = await db.collection("folders").get();
-    const batch2 = db.batch();
-    allFolders.forEach((doc) => {
-      const data = doc.data();
-      if (data.path === folderPath) {
-        batch2.update(doc.ref, { name: newName, path: newPath });
-      } else if (data.path.startsWith(folderPath + "/")) {
-        const updatedPath = data.path.replace(folderPath, newPath);
-        const updatedParent = data.parent
-          ? data.parent.replace(folderPath, newPath)
-          : data.parent;
-        batch2.update(doc.ref, { path: updatedPath, parent: updatedParent });
-      }
+    const folderDocs = allFolders.docs.filter((d) => {
+      const p = d.data().path || "";
+      return p === folderPath || p.startsWith(folderPath + "/");
     });
-    await batch2.commit();
+    await commitInChunks(folderDocs, (batch, doc) => {
+      const data = doc.data();
+      const update = { path: replacePrefix(data.path, folderPath, newPath) };
+      if (data.path === folderPath) update.name = String(newName).trim();
+      else update.parent = replacePrefix(data.parent, folderPath, newPath);
+      batch.update(doc.ref, update);
+    });
+
+    // 4) Mover orden personalizado si existía
+    const orderDoc = await db.collection("order").doc(folderPath).get();
+    if (orderDoc.exists) {
+      const order = (orderDoc.data().order || []).map((k) =>
+        replacePrefix(k, folderPath, newPath),
+      );
+      await db.collection("order").doc(newPath).set({ order });
+      await orderDoc.ref.delete();
+    }
 
     res.json({ success: true, name: newName, path: newPath });
   } catch (error) {
     console.error("Error renaming folder:", error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: "No se pudo renombrar la carpeta" });
   }
 });
 
-// Eliminar carpeta y su contenido
+// Eliminar carpeta y todo su contenido
 app.delete("/folder", async (req, res) => {
   try {
-    const folderPath = req.query.path;
-
-    if (!folderPath) {
+    const folderPath = String(req.query.path || "");
+    if (!validPath(folderPath)) {
       return res.status(400).json({ error: "Se requiere path de la carpeta" });
     }
 
-    // Eliminar todos los archivos en Storage bajo esta carpeta
     const [storageFiles] = await bucket.getFiles({ prefix: folderPath + "/" });
-    for (const file of storageFiles) {
-      await file.delete().catch(() => {});
-    }
+    await Promise.all(storageFiles.map((f) => f.delete().catch(() => {})));
 
-    // Eliminar documentos de archivos en Firestore
-    const filesSnapshot = await db
-      .collection("files")
-      .where("folder", "==", folderPath)
-      .get();
-    const batch1 = db.batch();
-    filesSnapshot.forEach((doc) => batch1.delete(doc.ref));
-    await batch1.commit();
+    const fileDocs = await filesUnder(folderPath);
+    await commitInChunks(fileDocs, (batch, doc) => batch.delete(doc.ref));
 
-    // Eliminar la carpeta y subcarpetas en Firestore
     const allFolders = await db.collection("folders").get();
-    const batch2 = db.batch();
-    allFolders.forEach((doc) => {
-      const data = doc.data();
-      if (data.path === folderPath || data.path.startsWith(folderPath + "/")) {
-        batch2.delete(doc.ref);
-      }
+    const folderDocs = allFolders.docs.filter((d) => {
+      const p = d.data().path || "";
+      return p === folderPath || p.startsWith(folderPath + "/");
     });
-    await batch2.commit();
-
-    // También eliminar archivos de subcarpetas en Firestore
-    const subFiles = await db.collection("files").get();
-    const batch3 = db.batch();
-    subFiles.forEach((doc) => {
-      const data = doc.data();
-      if (data.folder && data.folder.startsWith(folderPath + "/")) {
-        batch3.delete(doc.ref);
-      }
-    });
-    await batch3.commit();
+    await commitInChunks(folderDocs, (batch, doc) => batch.delete(doc.ref));
 
     res.json({ success: true });
   } catch (error) {
     console.error("Error deleting folder:", error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: "No se pudo eliminar la carpeta" });
   }
 });
 
-// Guardar orden personalizado de archivos
+// Guardar orden personalizado de archivos de una carpeta
 app.post("/order", async (req, res) => {
   try {
-    const { folder, order } = req.body;
-    const key = folder || "__root__";
+    const { folder, order } = req.body || {};
+    if (!Array.isArray(order) || order.length > 5000) {
+      return res.status(400).json({ error: "Orden no válido" });
+    }
     await db
       .collection("order")
-      .doc(key)
-      .set({ order: order || [] });
+      .doc(String(folder || "") || "__root__")
+      .set({ order: order.map(String) });
     res.json({ success: true });
   } catch (error) {
     console.error("Error saving order:", error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: "No se pudo guardar el orden" });
   }
 });
 
 // Crear carpeta
 app.post("/folders", async (req, res) => {
   try {
-    const { parent, name } = req.body;
+    const parent = String((req.body && req.body.parent) || "");
+    const name = String((req.body && req.body.name) || "").trim();
+    if (!validName(name) || !validPath(parent, { allowEmpty: true })) {
+      return res.status(400).json({
+        error: "Nombre no válido. No uses / ni \\ y evita nombres vacíos.",
+      });
+    }
     const folderPath = parent ? `${parent}/${name}` : name;
 
-    // Verificar que no exista ya
     const existing = await db
       .collection("folders")
       .where("path", "==", folderPath)
+      .limit(1)
       .get();
     if (!existing.empty) {
       return res.status(409).json({ error: "La carpeta ya existe" });
     }
 
-    // Crear un archivo .folder para simular la carpeta en Storage
-    const folderMarkerPath = `${folderPath}/.folder`;
-    const blob = bucket.file(folderMarkerPath);
-
-    await blob.save("folder", {
-      metadata: {
-        contentType: "text/plain",
-      },
+    await bucket.file(`${folderPath}/.folder`).save("folder", {
+      resumable: false,
+      metadata: { contentType: "text/plain" },
     });
 
-    // Guardar metadata de la carpeta en Firestore
     await db.collection("folders").add({
       name,
       path: folderPath,
-      parent: parent || "",
+      parent,
       createdDate: admin.firestore.FieldValue.serverTimestamp(),
     });
 
-    res.json({
-      success: true,
-      name,
-      path: folderPath,
-    });
+    res.json({ success: true, name, path: folderPath });
   } catch (error) {
     console.error("Error creating folder:", error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: "No se pudo crear la carpeta" });
   }
 });
 
-// Obtener estructura de carpetas (árbol jerárquico)
+// Árbol de carpetas
 app.get("/folders", async (req, res) => {
   try {
     const snapshot = await db.collection("folders").get();
     const flat = [];
-
     snapshot.forEach((doc) => {
       const data = doc.data();
+      if (!data.path) return;
       flat.push({
         name: data.name,
         path: data.path,
@@ -679,89 +762,101 @@ app.get("/folders", async (req, res) => {
         children: [],
       });
     });
+    flat.sort((a, b) => a.path.split("/").length - b.path.split("/").length);
 
-    // Ordenar por profundidad para construir el árbol correctamente
-    flat.sort((a, b) => {
-      const da = a.path.split("/").length;
-      const db2 = b.path.split("/").length;
-      return da - db2;
-    });
-
-    // Construir árbol
     const map = {};
     const roots = [];
-    for (const folder of flat) {
-      map[folder.path] = folder;
+    for (const f of flat) map[f.path] = f;
+    for (const f of flat) {
+      if (f.parent && map[f.parent]) map[f.parent].children.push(f);
+      else roots.push(f);
     }
-    for (const folder of flat) {
-      if (folder.parent && map[folder.parent]) {
-        map[folder.parent].children.push(folder);
-      } else {
-        roots.push(folder);
-      }
-    }
-
-    res.json({
-      root: "",
-      name: "PCU Media",
-      children: roots,
-    });
+    res.json({ root: "", name: "PCU Media", children: roots });
   } catch (error) {
     console.error("Error getting folders:", error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: "No se pudieron cargar las carpetas" });
   }
 });
 
-// Proxy para forzar descarga directa de archivos de Firebase Storage.
-// NOTA: Vercel serverless limita el tamaño de respuesta (~4.5 MB en Hobby),
-// por lo que el frontend ya evita este proxy para archivos grandes.
+// URL firmada para descarga directa (Content-Disposition: attachment).
+// El navegador descarga el archivo original sin abrir pestañas ni pasar por el servidor.
+app.get("/download-url", async (req, res) => {
+  try {
+    const doc = await findFileDoc({ id: req.query.id, path: req.query.path });
+    if (!doc) return res.status(404).json({ error: "Archivo no encontrado" });
+    const data = doc.data();
+    const name = data.name || String(data.path).split("/").pop();
+    const disposition =
+      req.query.inline === "1"
+        ? contentDisposition(name, "inline")
+        : contentDisposition(name, "attachment");
+    try {
+      const [url] = await bucket.file(data.path).getSignedUrl({
+        version: "v4",
+        action: "read",
+        expires: Date.now() + 60 * 60 * 1000,
+        responseDisposition: disposition,
+        responseType: data.mimetype || undefined,
+      });
+      return res.json({ url, name, signed: true });
+    } catch (signError) {
+      console.error("Signed URL error:", signError.message);
+      return res.json({ url: data.url, name, signed: false });
+    }
+  } catch (error) {
+    console.error("Error creating download URL:", error);
+    res.status(500).json({ error: "No se pudo preparar la descarga" });
+  }
+});
+
+// Descarga en streaming desde el bucket propio (mismo origen, respaldo).
+// Solo acepta archivos de nuestro bucket: no es un proxy abierto.
 app.get("/download-proxy", async (req, res) => {
   try {
-    const { url, filename } = req.query;
-
-    if (!url) {
-      return res.status(400).json({ error: "URL requerida" });
+    let objectPath = req.query.path ? String(req.query.path) : null;
+    if (!objectPath && req.query.url) objectPath = pathFromStorageUrl(req.query.url);
+    if (!objectPath || !validPath(objectPath)) {
+      return res.status(400).json({ error: "Archivo no válido" });
     }
+    const doc = await findFileDoc({ path: objectPath });
+    if (!doc) return res.status(404).json({ error: "Archivo no encontrado" });
+    const data = doc.data();
+    const fileRef = bucket.file(objectPath);
+    const [meta] = await fileRef.getMetadata();
 
-    // Fetch del archivo desde Firebase Storage
-    const fetch = (await import("node-fetch")).default;
-    const response = await fetch(url);
+    res.setHeader("Content-Type", data.mimetype || meta.contentType || "application/octet-stream");
+    if (meta.size) res.setHeader("Content-Length", String(meta.size));
+    res.setHeader(
+      "Content-Disposition",
+      contentDisposition(req.query.filename || data.name || objectPath.split("/").pop()),
+    );
+    res.setHeader("Cache-Control", "private, max-age=3600");
 
-    if (!response.ok) {
-      throw new Error(`Error descargando archivo: ${response.status}`);
-    }
-
-    // Obtener el tipo de contenido
-    const contentType =
-      response.headers.get("content-type") || "application/octet-stream";
-
-    // Sanitizar nombre de archivo para evitar caracteres problemáticos
-    const safeName = filename
-      ? String(filename).replace(/[^a-zA-Z0-9._\-\u00C0-\u024F]/g, "_")
-      : "download";
-
-    // Configurar headers para forzar descarga
-    res.setHeader("Content-Type", contentType);
-    res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`);
-    res.setHeader("Cache-Control", "no-cache");
-
-    const buffer = Buffer.from(await response.arrayBuffer());
-    res.send(buffer);
+    fileRef
+      .createReadStream()
+      .on("error", (err) => {
+        console.error("Stream error:", err.message);
+        if (!res.headersSent) res.status(500).end();
+        else res.destroy(err);
+      })
+      .pipe(res);
   } catch (error) {
     console.error("Error en download-proxy:", error);
     if (!res.headersSent) {
-      res
-        .status(500)
-        .json({ error: error.message || "Error descargando archivo" });
+      res.status(500).json({ error: "No se pudo descargar el archivo" });
     }
   }
+});
+
+app.use((req, res) => {
+  res.status(404).json({ error: "Ruta no encontrada" });
 });
 
 app.use((err, req, res, next) => {
   if (!err) return next();
   const status = err instanceof multer.MulterError ? 400 : 500;
-  res.status(status).json({ error: err.message || String(err) });
+  console.error("Unhandled API error:", err);
+  res.status(status).json({ error: err.message || "Error interno" });
 });
 
-// Export para Vercel serverless
 module.exports = app;

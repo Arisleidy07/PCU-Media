@@ -4,625 +4,243 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <title>PCU Media - PlayCenter Universal</title>
-    <link rel="icon" type="image/png" href="salta.png" />
-    <link rel="stylesheet" href="styles.css" />
-    <link rel="stylesheet" href="theme-executive.css" />
-    <link rel="stylesheet" href="fullscreen-modal.css" />
+    <title>PCU Media · PlayCenter Universal</title>
+    <meta
+      name="description"
+      content="Biblioteca multimedia de PlayCenter Universal: videos, imágenes y documentos."
+    />
+    <meta name="theme-color" content="#07090e" />
+    <meta name="color-scheme" content="dark" />
+
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="application-name" content="PCU Media" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="PCU Media" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/icons/favicon-64.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+
+    <!-- Pantallas de inicio iOS -->
+    <link rel="apple-touch-startup-image" href="/icons/splash/splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash/splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash/splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash/splash-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash/splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash/splash-1242x2208.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash/splash-1536x2048.png" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash/splash-1640x2360.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash/splash-1668x2388.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash/splash-2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)" />
+
+    <link rel="preconnect" href="https://firebasestorage.googleapis.com" crossorigin />
+    <link rel="stylesheet" href="/styles.css?v=2.0.0" />
   </head>
   <body>
-    <div id="app">
-      <!-- Sidebar fija (desktop) / deslizable (móvil) -->
-      <aside class="sidebar">
-        <div class="sidebar-header">
-          <img src="Pcu-media.png" class="brand-logo" alt="PCU Media" />
+    <!-- Pantalla de carga -->
+    <div id="splash" class="splash" aria-hidden="true">
+      <img src="/Pcu-media.png" alt="" class="splash__logo" width="308" height="56" />
+      <span class="splash__tag">PlayCenter Universal</span>
+      <span class="splash__bar"><span></span></span>
+    </div>
+
+    <div class="app" id="app">
+      <!-- Barra lateral -->
+      <aside class="sidebar" id="sidebar" aria-label="Navegación">
+        <div class="sidebar__brand">
+          <a href="#/" class="brand" aria-label="PCU Media, inicio">
+            <img src="/Pcu-media.png" alt="PCU Media" width="154" height="28" />
+          </a>
+          <button class="icon-btn sidebar__close" id="sidebarClose" type="button" aria-label="Cerrar menú">
+            <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
-        <div class="sidebar-content">
-          <div class="folder-tree">
-            <h3>Carpetas</h3>
-            <div id="folderTree" class="tree-content"></div>
+
+        <nav class="sidebar__nav">
+          <a href="#/" class="nav-item" id="navHome">
+            <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
+            <span>Biblioteca</span>
+          </a>
+        </nav>
+
+        <div class="sidebar__section">
+          <div class="sidebar__label">
+            <span>Carpetas</span>
+            <button class="icon-btn icon-btn--sm" id="sidebarNewFolder" type="button" aria-label="Nueva carpeta" title="Nueva carpeta">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+          <div class="tree" id="folderTree" role="tree"></div>
+        </div>
+
+        <div class="sidebar__footer">
+          <button class="install-btn" id="installBtn" type="button" hidden>
+            <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
+            <span>Instalar aplicación</span>
+          </button>
+          <div class="sidebar__meta">
+            <span class="dot" id="netDot"></span>
+            <span id="netLabel">Conectado</span>
+            <span class="sidebar__ver">v2.0</span>
           </div>
         </div>
       </aside>
+      <div class="scrim" id="scrim"></div>
 
-      <!-- Overlay móvil para cerrar sidebar -->
-      <div id="sidebarOverlay" class="sidebar-overlay"></div>
+      <!-- Contenido principal -->
+      <main class="main" id="main">
+        <header class="topbar" id="topbar">
+          <button class="icon-btn topbar__menu" id="menuBtn" type="button" aria-label="Abrir menú">
+            <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+          </button>
+          <a href="#/" class="topbar__brand" aria-label="PCU Media">
+            <img src="/icons/favicon-64.png" alt="" width="28" height="28" />
+          </a>
+          <nav class="crumbs" id="crumbs" aria-label="Ruta"></nav>
 
-      <div id="envBanner" class="env-banner" style="display: none"></div>
-
-      <div
-        id="toastHost"
-        class="toast-host"
-        aria-live="polite"
-        aria-atomic="true"
-      ></div>
-
-      <!-- Main Content -->
-      <main class="main-content">
-        <!-- Header superior -->
-        <header class="header">
-          <div class="header-left">
-            <button
-              id="menuBtn"
-              class="icon-btn"
-              type="button"
-              aria-label="Abrir menú"
-            >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-              >
-                <line x1="4" y1="6" x2="20" y2="6"></line>
-                <line x1="4" y1="12" x2="20" y2="12"></line>
-                <line x1="4" y1="18" x2="20" y2="18"></line>
-              </svg>
+          <div class="search" id="search">
+            <svg viewBox="0 0 24 24" class="search__icon"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="searchInput" type="search" placeholder="Buscar en esta vista" autocomplete="off" enterkeyhint="search" aria-label="Buscar" />
+            <button class="icon-btn icon-btn--sm search__clear" id="searchClear" type="button" aria-label="Limpiar búsqueda">
+              <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
-            <button id="homeBtn" class="tab-btn" type="button">Inicio</button>
           </div>
-          <div id="actionBar" class="action-bar">
-            <button
-              id="newFolderBtn"
-              class="fab-btn fab-btn--new"
-              title="Nueva carpeta"
-              type="button"
-              aria-label="Nueva carpeta"
-            >
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <path
-                  d="M3 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"
-                ></path>
-                <path d="M12 9v6"></path>
-                <path d="M9 12h6"></path>
-              </svg>
-              <span class="action-label">Nueva carpeta</span>
+
+          <div class="topbar__actions">
+            <button class="icon-btn topbar__search-toggle" id="searchToggle" type="button" aria-label="Buscar">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             </button>
-            <button
-              id="uploadBtn"
-              class="fab-btn fab-btn--upload"
-              title="Subir archivos"
-              type="button"
-              aria-label="Subir archivos"
-            >
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <path d="M12 3v12"></path>
-                <path d="M8 7l4-4 4 4"></path>
-              </svg>
-              <span class="action-label">Subir archivos</span>
+            <button class="btn btn--ghost" id="newFolderBtn" type="button">
+              <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></svg>
+              <span>Nueva carpeta</span>
+            </button>
+            <button class="btn btn--primary" id="uploadBtn" type="button">
+              <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+              <span>Subir</span>
             </button>
           </div>
         </header>
 
-        <!-- Gallery Grid -->
-        <div class="gallery-container">
-          <!-- Barra compacta al entrar a una carpeta -->
-          <div id="folderToolbar" class="folder-toolbar" style="display: none">
-            <button id="backToHomeBtn" class="back-btn" type="button">
-              ← Volver
-            </button>
-            <div class="folder-title">
-              <span id="currentFolderName"></span>
-            </div>
-          </div>
-
-          <div
-            id="homeAccordion"
-            class="home-accordion"
-            style="display: none"
-          ></div>
-
-          <div id="galleryGrid" class="gallery-grid">
-            <!-- Files will be loaded here dynamically -->
-          </div>
-
-          <div id="emptyState" class="empty-state">
-            <svg
-              width="80"
-              height="80"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1"
-            >
-              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-              <circle cx="8.5" cy="8.5" r="1.5"></circle>
-              <polyline points="21 15 16 10 5 21"></polyline>
-            </svg>
-            <h3>No hay archivos en esta carpeta</h3>
-            <p>
-              Arrastra archivos o usa el botón de subir para agregar contenido
-            </p>
-          </div>
-        </div>
+        <section class="view" id="view" aria-live="polite"></section>
       </main>
 
-      <!-- Upload Modal -->
-      <div id="uploadModal" class="upload-modal">
-        <div class="upload-overlay" onclick="closeUploadModal()"></div>
-        <div class="upload-dialog">
-          <!-- Fixed header - always visible -->
-          <div class="upload-header">
-            <h3>Subir Archivos</h3>
-            <div class="upload-quick-actions">
-              <button
-                id="addMoreBtn"
-                type="button"
-                class="uqa-btn"
-                aria-label="Añadir más archivos"
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <path d="M12 5v14"></path>
-                  <path d="M5 12h14"></path>
-                </svg>
-                <span>Añadir más</span>
-              </button>
-              <button
-                id="takePhotoBtn"
-                type="button"
-                class="uqa-btn"
-                aria-label="Tomar foto o video"
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <path
-                    d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3l2-3h8l2 3h3a2 2 0 0 1 2 2z"
-                  />
-                  <circle cx="12" cy="13" r="4" />
-                </svg>
-                <span>Tomar foto/video</span>
-              </button>
-              <button
-                id="chooseImageBtn"
-                type="button"
-                class="uqa-btn"
-                aria-label="Elegir fotos de la fototeca"
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <rect x="3" y="3" width="18" height="14" rx="2" ry="2"></rect>
-                  <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                  <path d="M21 14l-4-4-6 6" />
-                </svg>
-                <span>Elegir fotos</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Scrollable body -->
-          <div class="upload-dialog-body">
-            <div class="upload-top-row">
-              <div id="uploadPreviewArea" class="upload-preview-area">
-                <div class="upload-drop-inner">
-                  <svg
-                    width="32"
-                    height="32"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path d="M12 16V3" />
-                    <path d="M7 8l5-5 5 5" />
-                    <rect
-                      x="3"
-                      y="16"
-                      width="18"
-                      height="5"
-                      rx="2"
-                      ry="2"
-                    ></rect>
-                  </svg>
-                  <p>Arrastra archivos o haz clic</p>
-                </div>
-              </div>
-              <div id="folderSelectTile" class="folder-select-tile">
-                <div class="fst-content">
-                  <div class="fst-title">Seleccionar carpeta de destino</div>
-                  <div id="folderSelectTileLabel" class="fst-label">
-                    Selecciona carpeta
-                  </div>
-                </div>
-                <select
-                  id="uploadFolderSelect"
-                  class="upload-folder-select-native"
-                ></select>
-              </div>
-            </div>
-            <h4 class="upload-list-title">Archivos seleccionados</h4>
-            <div id="uploadFileList" class="selected-files-list-host"></div>
-          </div>
-
-          <!-- Hidden inputs -->
-          <input
-            type="file"
-            id="uploadFileInput"
-            multiple
-            accept="image/*,video/*"
-            style="display: none"
-          />
-          <input
-            type="file"
-            id="uploadCameraInput"
-            multiple
-            accept="image/*,video/*"
-            capture
-            style="display: none"
-          />
-          <input
-            type="file"
-            id="uploadImageInput"
-            multiple
-            accept="image/*"
-            style="display: none"
-          />
-
-          <!-- Fixed footer actions -->
-          <div class="upload-actions">
-            <button class="upload-cancel-btn" onclick="closeUploadModal()">
-              Cancelar
-            </button>
-            <button id="uploadConfirmBtn" class="upload-confirm-btn" disabled>
-              Subir Archivos
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Create Folder Modal -->
-      <div id="folderModal" class="folder-modal">
-        <div class="folder-overlay" onclick="closeFolderModal()"></div>
-        <div class="folder-dialog">
-          <h3>Nueva carpeta</h3>
-          <p>¿Dónde quieres crearla?</p>
-          <select id="folderParentSelect" class="folder-parent-select"></select>
-          <p>Nombre de la carpeta:</p>
-          <input
-            id="folderNameInput"
-            class="folder-name-input"
-            type="text"
-            placeholder="Ej: Pagos días 30"
-            autocomplete="off"
-          />
-          <div class="folder-actions">
-            <button class="folder-cancel-btn" onclick="closeFolderModal()">
-              Cancelar
-            </button>
-            <button
-              id="folderCreateBtn"
-              class="folder-create-btn"
-              type="button"
-            >
-              Crear
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Move File Modal -->
-      <div id="moveModal" class="folder-modal">
-        <div class="folder-overlay" onclick="closeMoveModal()"></div>
-        <div class="folder-dialog">
-          <h3>Mover archivo</h3>
-          <p>¿A qué carpeta lo quieres mover?</p>
-          <select id="moveFolderSelect" class="folder-parent-select"></select>
-          <label
-            style="
-              display: flex;
-              align-items: center;
-              gap: 8px;
-              margin-top: 10px;
-            "
-          >
-            <input id="moveOverwrite" type="checkbox" />
-            <span>Reemplazar si existe</span>
-          </label>
-          <div class="folder-actions">
-            <button class="folder-cancel-btn" onclick="closeMoveModal()">
-              Cancelar
-            </button>
-            <button id="moveConfirmBtn" class="folder-create-btn" type="button">
-              Mover
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Rename File Modal -->
-      <div id="renameFileModal" class="folder-modal">
-        <div class="folder-overlay" onclick="closeRenameFileModal()"></div>
-        <div class="folder-dialog">
-          <h3>Renombrar archivo</h3>
-          <p>Nuevo nombre:</p>
-          <div class="selected-file-item" style="margin-top: 8px">
-            <input
-              type="text"
-              id="renameFileInput"
-              class="selected-file-title"
-              aria-label="Nuevo nombre"
-              autocomplete="off"
-            />
-            <span id="renameFileExt" class="selected-file-ext"></span>
-          </div>
-          <label
-            style="
-              display: flex;
-              align-items: center;
-              gap: 8px;
-              margin-top: 10px;
-            "
-          >
-            <input id="renameOverwrite" type="checkbox" />
-            <span>Reemplazar si existe</span>
-          </label>
-          <div class="folder-actions">
-            <button class="folder-cancel-btn" onclick="closeRenameFileModal()">
-              Cancelar
-            </button>
-            <button
-              id="renameFileConfirmBtn"
-              class="folder-create-btn"
-              type="button"
-            >
-              Renombrar
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Delete File Modal -->
-      <div id="deleteFileModal" class="folder-modal">
-        <div class="folder-overlay" onclick="closeDeleteFileModal()"></div>
-        <div class="folder-dialog">
-          <h3>Eliminar archivo</h3>
-          <p>
-            ¿Seguro que quieres eliminar
-            <strong id="deleteFileName"></strong>?
-          </p>
-          <div class="folder-actions">
-            <button class="folder-cancel-btn" onclick="closeDeleteFileModal()">
-              Cancelar
-            </button>
-            <button
-              id="deleteFileConfirmBtn"
-              class="folder-create-btn"
-              type="button"
-            >
-              Eliminar
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Rename Folder Modal -->
-      <div id="renameFolderModal" class="folder-modal">
-        <div class="folder-overlay" onclick="closeRenameFolderModal()"></div>
-        <div class="folder-dialog">
-          <h3>Renombrar carpeta</h3>
-          <p>Nuevo nombre:</p>
-          <input
-            id="renameFolderInput"
-            class="folder-name-input"
-            type="text"
-            placeholder="Nombre de carpeta"
-            autocomplete="off"
-          />
-          <div class="folder-actions">
-            <button
-              class="folder-cancel-btn"
-              onclick="closeRenameFolderModal()"
-            >
-              Cancelar
-            </button>
-            <button
-              id="renameFolderConfirmBtn"
-              class="folder-create-btn"
-              type="button"
-            >
-              Renombrar
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Delete Folder Modal -->
-      <div id="deleteFolderModal" class="folder-modal">
-        <div class="folder-overlay" onclick="closeDeleteFolderModal()"></div>
-        <div class="folder-dialog">
-          <h3>Eliminar carpeta</h3>
-          <p>
-            ¿Seguro que quieres eliminar
-            <strong id="deleteFolderName"></strong> y su contenido?
-          </p>
-          <div class="folder-actions">
-            <button
-              class="folder-cancel-btn"
-              onclick="closeDeleteFolderModal()"
-            >
-              Cancelar
-            </button>
-            <button
-              id="deleteFolderConfirmBtn"
-              class="folder-create-btn"
-              type="button"
-            >
-              Eliminar
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Preview Modal -->
-      <div id="previewModal" class="preview-modal">
-        <div class="preview-overlay" onclick="closePreview()"></div>
-        <div class="preview-content">
-          <button class="preview-close" onclick="closePreview()">
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-
-          <div id="previewContainer"></div>
-
-          <div id="previewInfo" class="preview-info">
-            <h3 id="previewFileName"></h3>
-
-            <div id="previewDescBlock" class="preview-desc">
-              <p id="previewDescText"></p>
-            </div>
-
-            <div class="preview-actions">
-              <button id="previewEditBtn" class="edit-btn">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <path
-                    d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
-                  ></path>
-                  <path
-                    d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
-                  ></path>
-                </svg>
-                <span>Editar</span>
-              </button>
-              <button id="shareBtn" class="share-btn">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <circle cx="18" cy="5" r="3"></circle>
-                  <circle cx="6" cy="12" r="3"></circle>
-                  <circle cx="18" cy="19" r="3"></circle>
-                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-                  <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-                </svg>
-                Compartir
-              </button>
-              <button id="downloadBtn" class="download-btn">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                  <polyline points="7 10 12 15 17 10"></polyline>
-                  <line x1="12" y1="15" x2="12" y2="3"></line>
-                </svg>
-                Descargar
-              </button>
-            </div>
-
-            <div class="preview-edit">
-              <label class="pe-label" for="previewNameInput">Nombre</label>
-              <div class="pe-row">
-                <input
-                  id="previewNameInput"
-                  type="text"
-                  class="pe-name"
-                  aria-label="Nombre"
-                />
-                <span id="previewNameExt" class="pe-ext"></span>
-              </div>
-              <label class="pe-label" for="previewDescInput">Descripción</label>
-              <textarea
-                id="previewDescInput"
-                class="pe-desc"
-                rows="3"
-                placeholder="Añade una descripción..."
-              ></textarea>
-              <button id="previewSaveBtn" class="pe-save" type="button">
-                Guardar cambios
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Modal de imagen grande para móvil -->
-    <div id="fullscreenImageModal" class="fullscreen-image-modal">
-      <div
-        class="fullscreen-image-overlay"
-        onclick="closeFullscreenImage()"
-      ></div>
-      <button class="fullscreen-image-close" onclick="closeFullscreenImage()">
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        >
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
+      <!-- Botón flotante (móvil) -->
+      <button class="fab" id="fabUpload" type="button" aria-label="Subir archivos">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
       </button>
-      <div class="fullscreen-image-container">
-        <img id="fullscreenImage" src="" alt="" />
+    </div>
+
+    <!-- Visor de archivos -->
+    <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Visor" hidden>
+      <header class="viewer__bar">
+        <button class="icon-btn icon-btn--glass" id="viewerClose" type="button" aria-label="Cerrar visor">
+          <svg viewBox="0 0 24 24"><path d="M15 18 9 12l6-6"/></svg>
+        </button>
+        <div class="viewer__title">
+          <strong id="viewerName"></strong>
+          <span id="viewerMeta"></span>
+        </div>
+        <div class="viewer__actions">
+          <button class="btn btn--glass" id="viewerShare" type="button">
+            <svg viewBox="0 0 24 24"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+            <span>Compartir</span>
+          </button>
+          <button class="btn btn--glass" id="viewerDownload" type="button">
+            <svg viewBox="0 0 24 24"><path d="M12 4v12m0 0 4.5-4.5M12 16l-4.5-4.5M4 20h16"/></svg>
+            <span>Descargar</span>
+          </button>
+          <button class="icon-btn icon-btn--glass" id="viewerInfo" type="button" aria-label="Información" title="Información">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          </button>
+          <button class="icon-btn icon-btn--glass" id="viewerMore" type="button" aria-label="Más opciones" title="Más opciones">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="viewer__body">
+        <div class="viewer__stage" id="viewerStage">
+          <button class="viewer__nav viewer__nav--prev" id="viewerPrev" type="button" aria-label="Anterior">
+            <svg viewBox="0 0 24 24"><path d="M15 18 9 12l6-6"/></svg>
+          </button>
+          <div class="viewer__media" id="viewerMedia"></div>
+          <button class="viewer__nav viewer__nav--next" id="viewerNext" type="button" aria-label="Siguiente">
+            <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <span class="viewer__counter" id="viewerCounter"></span>
+        </div>
+
+        <aside class="viewer__panel" id="viewerPanel" aria-label="Detalles del archivo">
+          <div class="panel__head">
+            <h2>Detalles</h2>
+            <button class="icon-btn icon-btn--sm" id="viewerPanelClose" type="button" aria-label="Cerrar detalles">
+              <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <form class="panel__form" id="viewerForm" autocomplete="off">
+            <label class="field">
+              <span class="field__label">Nombre</span>
+              <span class="field__group">
+                <input id="viewerNameInput" class="input" type="text" maxlength="160" required />
+                <span class="field__suffix" id="viewerNameExt"></span>
+              </span>
+            </label>
+            <label class="field">
+              <span class="field__label">Descripción</span>
+              <textarea id="viewerDescInput" class="input input--area" rows="4" maxlength="2000" placeholder="Añade una descripción para el equipo"></textarea>
+            </label>
+            <dl class="details" id="viewerDetails"></dl>
+            <button class="btn btn--primary btn--block" id="viewerSave" type="submit">Guardar cambios</button>
+          </form>
+        </aside>
+      </div>
+
+      <footer class="viewer__dock">
+        <button class="dock-btn" id="dockShare" type="button">
+          <svg viewBox="0 0 24 24"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+          <span>Compartir</span>
+        </button>
+        <button class="dock-btn" id="dockDownload" type="button">
+          <svg viewBox="0 0 24 24"><path d="M12 4v12m0 0 4.5-4.5M12 16l-4.5-4.5M4 20h16"/></svg>
+          <span id="dockDownloadLabel">Descargar</span>
+        </button>
+        <button class="dock-btn" id="dockInfo" type="button">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          <span>Detalles</span>
+        </button>
+        <button class="dock-btn" id="dockMore" type="button">
+          <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>
+          <span>Más</span>
+        </button>
+      </footer>
+    </div>
+
+    <!-- Capas dinámicas -->
+    <div id="layerHost"></div>
+    <div class="uploads" id="uploads" hidden></div>
+    <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+    <div class="drop-overlay" id="dropOverlay" hidden>
+      <div class="drop-overlay__inner">
+        <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        <strong>Suelta para subir</strong>
+        <span>Imágenes y videos</span>
       </div>
     </div>
 
-    <script type="module" src="firebase.js"></script>
-    <script src="app.js"></script>
+    <input type="file" id="fileInput" multiple accept="image/*,video/*" hidden />
+    <input type="file" id="cameraInput" accept="image/*,video/*" capture="environment" hidden />
+
+    <script type="module" src="/firebase.js?v=2.0.0"></script>
+    <script src="/app.js?v=2.0.0" defer></script>
   </body>
 </html>

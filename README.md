@@ -1,73 +1,58 @@
-# PCU Media - PlayCenter Universal
+# PCU Media · PlayCenter Universal
 
-Panel visual para gestionar imágenes y videos de PlayCenter Universal
+Biblioteca multimedia de PlayCenter Universal: sube, organiza, comparte y descarga videos, imágenes y documentos. Funciona en computadoras, tablets y teléfonos, y se instala como aplicación (PWA).
 
-## Características
+## Funciones
 
-- 📁 Gestión de carpetas y archivos multimedia
-- 📤 Subida de imágenes y videos
-- 🎨 Interfaz moderna y responsiva
-- 🔍 Búsqueda y filtrado de contenido
-- 📱 Compatible con móviles y desktop
+- Biblioteca con carpetas y subcarpetas, portadas automáticas y resumen de contenido.
+- Galería con filtros (videos, imágenes, documentos), búsqueda y orden personalizado (arrastrar y soltar en escritorio).
+- Visor a pantalla completa: reproductor de video, zoom de imagen, PDF, navegación con flechas o deslizando.
+- **Compartir**: abre el menú nativo del dispositivo con el archivo original (WhatsApp y demás apps). Si el navegador no permite compartir archivos, comparte o copia el enlace.
+- **Descargar**: descarga directa del archivo original (mismo nombre, formato y calidad) mediante URL firmada, sin abrir pestañas.
+  - iPhone/iPad: abre el menú nativo para elegir «Guardar video/imagen» y guardarlo en Fotos.
+  - Android: se guarda en Descargas y aparece en la galería.
+- Subida con progreso por archivo, desde archivos, galería o cámara; nombre y descripción por archivo.
+- Descripciones guardadas en el servidor (visibles en todos los dispositivos).
+- PWA instalable (Android, iOS y escritorio) con icono oficial, pantalla de inicio y aviso de actualización.
 
 ## Tecnologías
 
-- **Backend**: Node.js + Express
-- **Frontend**: HTML5 + CSS3 + JavaScript vanilla
-- **Storage**: Sistema de archivos local
-- **Upload**: Multer para manejo de archivos
+- **Frontend**: HTML, CSS y JavaScript sin dependencias (`index.html`, `styles.css`, `app.js`).
+- **PWA**: `manifest.webmanifest`, `sw.js`, `icons/`.
+- **Backend**: Express en Vercel (`api/index.js`) con Firebase Admin.
+- **Almacenamiento**: Firebase Storage (archivos) y Firestore (metadatos, carpetas y orden).
 
-## Instalación
-
-1. Clonar el repositorio:
-```bash
-git clone https://github.com/Arisleidy07/PCU-Media.git
-cd PCU-Media
-```
-
-2. Instalar dependencias:
-```bash
-npm install
-```
-
-3. Iniciar el servidor:
-```bash
-npm start
-```
-
-O para desarrollo:
-```bash
-npm run dev
-```
-
-## Uso
-
-La aplicación estará disponible en `http://localhost:3000`
-
-## Estructura del Proyecto
+## Variables de entorno (Vercel)
 
 ```
-PCU-Media/
-├── server.js          # Servidor backend
-├── index.html         # Página principal
-├── app.js            # Lógica del frontend
-├── firebase.js       # Configuración de Firebase
-├── styles.css        # Estilos principales
-├── theme-executive.css # Tema visual
-├── media/            # Carpeta de archivos multimedia
-└── package.json      # Configuración del proyecto
+FIREBASE_PROJECT_ID
+FIREBASE_CLIENT_EMAIL
+FIREBASE_PRIVATE_KEY
+FIREBASE_STORAGE_BUCKET
+STORAGE_CORS_ORIGINS   # opcional, por defecto "*"
 ```
 
-## API Endpoints
+## API
 
-- `GET /api/files` - Obtener archivos de una carpeta
-- `POST /api/upload` - Subir archivos
-- `POST /api/folders` - Crear carpeta
-- `DELETE /api/file` - Eliminar archivo
-- `DELETE /api/folder` - Eliminar carpeta
-- `POST /api/file/rename` - Renombrar archivo
-- `POST /api/file/move` - Mover archivo
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/api/health` | Estado del servicio |
+| GET | `/api/stats` | Conteo de carpetas, archivos, videos e imágenes |
+| GET | `/api/folders` | Árbol de carpetas |
+| POST | `/api/folders` | Crear carpeta `{ parent, name }` |
+| POST | `/api/folder/rename` | Renombrar carpeta (incluye subcarpetas y archivos) |
+| DELETE | `/api/folder?path=` | Eliminar carpeta y su contenido |
+| GET | `/api/files?path=` | Archivos de una carpeta (con orden personalizado) |
+| POST | `/api/register-file` | Registrar archivo subido desde el navegador |
+| POST | `/api/upload?dest=` | Subida vía servidor (respaldo) |
+| POST | `/api/file/rename` | Renombrar archivo (409 si ya existe) |
+| POST | `/api/file/move` | Mover archivo (409 si ya existe) |
+| POST | `/api/file/description` | Guardar descripción |
+| DELETE | `/api/file?path=` | Eliminar archivo |
+| POST | `/api/order` | Guardar orden personalizado |
+| GET | `/api/download-url?path=` | URL firmada de descarga directa |
+| GET | `/api/download-proxy?path=` | Descarga en streaming (solo archivos del bucket propio) |
 
-## Licencia
+## Publicar cambios
 
-MIT License - PlayCenter Universal
+El despliegue es automático en Vercel al hacer push a `main`. Si cambias `app.js`, `styles.css` o `firebase.js`, sube también la versión en `index.html` (`?v=`) y en `sw.js` (`VERSION`) para que las apps instaladas muestren «Nueva versión disponible».

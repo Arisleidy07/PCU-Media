@@ -1,19 +1,11 @@
-// firebase.js
-// Inicializa Firebase para PCU Media
-// Configurado para Storage, Analytics y otros servicios
-
+// firebase.js — Inicializa Firebase Storage para subidas directas desde el navegador
 import { initializeApp } from "https://www.gstatic.com/firebasejs/9.17.2/firebase-app.js";
-import { getAnalytics } from "https://www.gstatic.com/firebasejs/9.17.2/firebase-analytics.js";
 import {
   getStorage,
   ref,
-  uploadBytes,
+  uploadBytesResumable,
   getDownloadURL,
-  deleteObject,
-  listAll,
-  getMetadata,
 } from "https://www.gstatic.com/firebasejs/9.17.2/firebase-storage.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/9.17.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyD3P5dfS_CRv9YpSqm33Sq5VF9-_GTdv6Q",
@@ -25,28 +17,50 @@ const firebaseConfig = {
   measurementId: "G-V9DVBNCJPL",
 };
 
-let firebaseApp, storage;
-
 try {
-  firebaseApp = initializeApp(firebaseConfig);
-  storage = getStorage(firebaseApp);
+  const app = initializeApp(firebaseConfig);
+  const storage = getStorage(app);
 
-  window.fbStorage = storage;
-  window.fbRef = ref;
-  window.fbUploadBytes = uploadBytes;
-  window.fbGetDownloadURL = getDownloadURL;
-  window.fbReady = true;
-
-  // Notificar a app.js que Firebase está listo
-  window.dispatchEvent(new CustomEvent("firebase-ready"));
+  window.pcuFirebase = {
+    ready: true,
+    // Sube un archivo con progreso. Devuelve { promise, cancel }.
+    upload(path, file, onProgress) {
+      const task = uploadBytesResumable(ref(storage, path), file, {
+        contentType: file.type || "application/octet-stream",
+      });
+      const promise = new Promise((resolve, reject) => {
+        task.on(
+          "state_changed",
+          (snap) => {
+            if (onProgress && snap.totalBytes) {
+              onProgress(snap.bytesTransferred / snap.totalBytes);
+            }
+          },
+          reject,
+          async () => {
+            try {
+              resolve(await getDownloadURL(task.snapshot.ref));
+            } catch (e) {
+              reject(e);
+            }
+          },
+        );
+      });
+      return { promise, cancel: () => task.cancel() };
+    },
+  };
 } catch (e) {
   console.error("Error inicializando Firebase:", e);
-  window.fbReady = false;
-  window.dispatchEvent(new CustomEvent("firebase-ready"));
+  window.pcuFirebase = { ready: false };
 }
 
-try {
-  getAnalytics(firebaseApp);
-} catch (e) {
-  // Analytics puede fallar, no es critico
+window.dispatchEvent(new CustomEvent("firebase-ready"));
+
+// Analytics (no crítico): se carga después, sin bloquear la app
+if (window.pcuFirebase.ready && location.hostname !== "localhost") {
+  setTimeout(() => {
+    import("https://www.gstatic.com/firebasejs/9.17.2/firebase-analytics.js")
+      .then(({ getAnalytics }) => getAnalytics())
+      .catch(() => {});
+  }, 3000);
 }

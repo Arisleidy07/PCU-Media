@@ -1,6 +1,6 @@
 {
   "name": "pcu-media",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "PCU Media - Panel visual para gestionar imágenes y videos de PlayCenter Universal",
   "scripts": {
     "start": "node server-firebase.js",

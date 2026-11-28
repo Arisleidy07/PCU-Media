@@ -87,3 +87,8 @@ media/
 
 # OS
 .DS_Store
+
+# Iconos y pantallas de inicio de la PWA (sí se publican)
+!icons/
+!icons/**/*.png
+.claude/
