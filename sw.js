@@ -62,6 +62,9 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
 
+  // Páginas públicas de AROVIA Studio: siempre directas a la red, fuera de la app
+  if (url.origin === self.location.origin && url.pathname.startsWith("/arovia")) return;
+
   // Navegación: red primero, con respaldo al shell en caché
   if (req.mode === "navigate") {
     event.respondWith(networkFirstPage(event));
@@ -94,7 +97,10 @@ async function networkFirstPage(event) {
   try {
     const preload = await event.preloadResponse;
     const res = preload || (await fetchWithTimeout(event.request, 4000));
-    if (res && res.ok) cache.put("/index.html", res.clone()).catch(() => {});
+    const path = new URL(event.request.url).pathname;
+    if (res && res.ok && (path === "/" || path === "/index.html")) {
+      cache.put("/index.html", res.clone()).catch(() => {});
+    }
     return res;
   } catch (_) {
     return (
