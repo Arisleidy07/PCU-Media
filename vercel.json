@@ -40,6 +40,10 @@
     {
       "src": "arovia/**",
       "use": "@vercel/static"
+    },
+    {
+      "src": "googleb9b376d0bd097a8e.html",
+      "use": "@vercel/static"
     }
   ],
   "routes": [
