@@ -23,8 +23,12 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq sox libsox-fmt-all
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           pip install -q qwen-tts soundfile
-      - run: python voz/generar.py
-      - run: |
+      - id: gen
+        run: |
+          set -o pipefail
+          python voz/generar.py 2>&1 | tee voz/resultados/ultimo_log.txt
+      - if: always()
+        run: |
           git config user.name "voz-bot"; git config user.email "voz-bot@users.noreply.github.com"
           git add voz/resultados
           git diff --cached --quiet || (git commit -m "Narraciones generadas" && git push)
