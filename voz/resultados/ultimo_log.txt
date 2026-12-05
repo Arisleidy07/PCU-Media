@@ -1,40 +1,9 @@
-[0;93m2026-12-05 03:39:52.171605436 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[0;93m2026-12-05 03:41:58.867132628 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
 
 ********
 Warning: flash-attn is not installed. Will only run the manual PyTorch version. Please install flash-attn for faster inference.
 ********
  
-Traceback (most recent call last):
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/torch/_ops.py", line 1587, in load_library
-    ctypes.CDLL(path)
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/ctypes/__init__.py", line 379, in __init__
-    self._handle = _dlopen(self._name, mode)
-                   ^^^^^^^^^^^^^^^^^^^^^^^^^
-OSError: libcudart.so.13: cannot open shared object file: No such file or directory
-
-The above exception was the direct cause of the following exception:
-
-Traceback (most recent call last):
-  File "/home/runner/work/PCU-Media/PCU-Media/voz/generar.py", line 6, in <module>
-    from qwen_tts import Qwen3TTSModel
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/qwen_tts/__init__.py", line 21, in <module>
-    from .inference.qwen3_tts_model import Qwen3TTSModel, VoiceClonePromptItem
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/qwen_tts/inference/qwen3_tts_model.py", line 29, in <module>
-    from ..core.models import Qwen3TTSConfig, Qwen3TTSForConditionalGeneration, Qwen3TTSProcessor
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/qwen_tts/core/__init__.py", line 17, in <module>
-    from .tokenizer_25hz.modeling_qwen3_tts_tokenizer_v1 import Qwen3TTSTokenizerV1Model
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/qwen_tts/core/tokenizer_25hz/modeling_qwen3_tts_tokenizer_v1.py", line 33, in <module>
-    from .vq.speech_vq import WhisperEncoderVQ, XVectorExtractor
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/qwen_tts/core/tokenizer_25hz/vq/speech_vq.py", line 24, in <module>
-    import torchaudio.compliance.kaldi as kaldi
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/torchaudio/__init__.py", line 7, in <module>
-    from . import _extension  # noqa  # usort: skip
-    ^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/torchaudio/_extension/__init__.py", line 30, in <module>
-    _IS_TORCHAUDIO_EXT_AVAILABLE = _load_lib("_torchaudio")
-                                   ^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/torchaudio/_extension/utils.py", line 56, in _load_lib
-    torch.ops.load_library(paths[0])
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/torch/_ops.py", line 1589, in load_library
-    raise OSError(f"Could not load this library: {path}") from e
-OSError: Could not load this library: /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/torchaudio/lib/_torchaudio.so
+Fetching 4 files:   0%|          | 0/4 [00:00<?, ?it/s]Fetching 4 files:  75%|███████▌  | 3/4 [00:00<00:00, 28.82it/s]Fetching 4 files: 100%|██████████| 4/4 [00:05<00:00,  1.26s/it]
+Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.
+{'id': 'l1', 'segundos': 100.0, 'duracion': 8.4}
