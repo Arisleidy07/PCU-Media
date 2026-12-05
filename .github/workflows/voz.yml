@@ -21,7 +21,7 @@ jobs:
           key: qwen3-tts-1.7b-base
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq sox libsox-fmt-all
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -q qwen-tts soundfile
       - id: gen
         run: |
