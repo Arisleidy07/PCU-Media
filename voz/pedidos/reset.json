@@ -1,0 +1,61 @@
+{
+ "id": "reset",
+ "lineas": [
+  {
+   "id": "r1a",
+   "texto": "Si tu router tiene este botón, nunca lo presiones sin orientación técnica."
+  },
+  {
+   "id": "r2a",
+   "texto": "El botón reset no es para reiniciar normal."
+  },
+  {
+   "id": "r3a",
+   "texto": "Ese botón puede borrar la configuración del equipo."
+  },
+  {
+   "id": "r4a",
+   "texto": "Si lo presionas, tu equipo podría perder la configuración y dejar de funcionar correctamente."
+  },
+  {
+   "id": "r5a",
+   "texto": "Si tienes problemas, lo correcto es desconectarlo de la corriente durante un minuto y volver a conectarlo."
+  },
+  {
+   "id": "r6a",
+   "texto": "Antes de presionar reset, comunícate con Pléi Sénter Universal."
+  },
+  {
+   "id": "r7a",
+   "texto": "Estamos para ayudarte."
+  },
+  {
+   "id": "r1b",
+   "texto": "Si tu router tiene este botón, nunca lo presiones sin orientación técnica."
+  },
+  {
+   "id": "r2b",
+   "texto": "El botón reset no es para reiniciar normal."
+  },
+  {
+   "id": "r3b",
+   "texto": "Ese botón puede borrar la configuración del equipo."
+  },
+  {
+   "id": "r4b",
+   "texto": "Si lo presionas, tu equipo podría perder la configuración y dejar de funcionar correctamente."
+  },
+  {
+   "id": "r5b",
+   "texto": "Si tienes problemas, lo correcto es desconectarlo de la corriente durante un minuto y volver a conectarlo."
+  },
+  {
+   "id": "r6b",
+   "texto": "Antes de presionar reset, comunícate con Pléi Sénter Universal."
+  },
+  {
+   "id": "r7b",
+   "texto": "Estamos para ayudarte."
+  }
+ ]
+}
