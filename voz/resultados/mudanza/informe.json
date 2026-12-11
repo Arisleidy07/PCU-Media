@@ -1,0 +1,32 @@
+[
+  {
+    "id": "m1",
+    "segundos": 88.8,
+    "duracion": 7.36
+  },
+  {
+    "id": "m2",
+    "segundos": 105.1,
+    "duracion": 9.28
+  },
+  {
+    "id": "m3",
+    "segundos": 85.3,
+    "duracion": 7.2
+  },
+  {
+    "id": "m4",
+    "segundos": 100.6,
+    "duracion": 8.88
+  },
+  {
+    "id": "m5",
+    "segundos": 125.2,
+    "duracion": 11.44
+  },
+  {
+    "id": "m6",
+    "segundos": 75.5,
+    "duracion": 5.84
+  }
+]
