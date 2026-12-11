@@ -31,4 +31,4 @@ jobs:
         run: |
           git config user.name "voz-bot"; git config user.email "voz-bot@users.noreply.github.com"
           git add voz/resultados
-          git diff --cached --quiet || (git commit -m "Narraciones generadas" && git push)
+          git diff --cached --quiet || (git commit -m "Narraciones generadas" && for i in 1 2 3; do git pull --rebase -X theirs origin voz && git push && break; sleep 5; done)
