@@ -1,0 +1,13 @@
+{
+ "id": "lluvia_postes",
+ "lineas": [
+  {"id": "p1", "texto": "¿Está lloviendo y tu instalación fue pospuesta? Existe una razón muy importante para esto."},
+  {"id": "p2", "texto": "En los postes donde trabajan nuestros técnicos no solo hay cables de internet. También encontramos líneas eléctricas, transformadores, alumbrado público y componentes metálicos."},
+  {"id": "p3", "texto": "Con la lluvia, las superficies se mojan y aumenta el riesgo de descargas eléctricas, resbalones y caídas. A esto también se suma el peligro de los rayos durante una tormenta."},
+  {"id": "p4", "texto": "Por esta razón, cuando las condiciones climáticas representan un peligro, debemos posponer los trabajos en los postes. Ninguna instalación vale más que la vida de un técnico."},
+  {"id": "p5", "texto": "Cuando las condiciones sean seguras, nuestro personal podrá retomar los trabajos. Agradecemos tu paciencia y comprensión."},
+  {"id": "p6", "texto": "Cuidar a quienes trabajan para mantenerte conectado también es cuidar de tu servicio."},
+  {"id": "p2b", "texto": "En los postes donde trabajan nuestros técnicos no solo hay cables de internet. También encontramos líneas eléctricas, transformadores, alumbrado público y componentes metálicos."},
+  {"id": "p3b", "texto": "Con la lluvia, las superficies se mojan y aumenta el riesgo de descargas eléctricas, resbalones y caídas. A esto también se suma el peligro de los rayos durante una tormenta."}
+ ]
+}
