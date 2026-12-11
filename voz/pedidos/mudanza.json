@@ -1,0 +1,11 @@
+{
+ "id": "mudanza",
+ "lineas": [
+  {"id": "m1", "texto": "¿Estás pensando mudarte? Entre tantas cosas que debes organizar, no olvides tu servicio de internet."},
+  {"id": "m2", "texto": "Antes de mudarte, comunícate con nosotros al ocho cero nueve, cinco ocho dos, doce doce, para verificar si tenemos cobertura en tu nueva dirección."},
+  {"id": "m3", "texto": "Si contamos con cobertura en tu nueva ubicación, podemos coordinar el traslado de tu servicio para que sigas disfrutando de tu internet."},
+  {"id": "m4", "texto": "Si no tenemos cobertura en tu nueva dirección, es importante que nos informes y devuelvas los equipos correspondientes para gestionar la cancelación de tu servicio."},
+  {"id": "m5", "texto": "Recuerda que mudarte no cancela automáticamente tu servicio. Completar este proceso te ayuda a evitar cargos pendientes e inconvenientes que puedan afectar tu historial crediticio."},
+  {"id": "m6", "texto": "Antes de mudarte, comunícate con Pléi Sénter Universal. Estamos para ayudarte."}
+ ]
+}
