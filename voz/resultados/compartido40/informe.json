@@ -1,0 +1,42 @@
+[
+  {
+    "id": "c1",
+    "segundos": 46.8,
+    "duracion": 3.68
+  },
+  {
+    "id": "c2",
+    "segundos": 42.7,
+    "duracion": 3.36
+  },
+  {
+    "id": "c3",
+    "segundos": 85.7,
+    "duracion": 7.76
+  },
+  {
+    "id": "c4",
+    "segundos": 69.2,
+    "duracion": 6.4
+  },
+  {
+    "id": "c5",
+    "segundos": 53.9,
+    "duracion": 4.32
+  },
+  {
+    "id": "c6",
+    "segundos": 65.2,
+    "duracion": 5.6
+  },
+  {
+    "id": "c7",
+    "segundos": 64.8,
+    "duracion": 5.76
+  },
+  {
+    "id": "c8",
+    "segundos": 64.9,
+    "duracion": 5.76
+  }
+]
