@@ -1,0 +1,61 @@
+{
+ "id": "router_ubicacion",
+ "lineas": [
+  {
+   "id": "r1",
+   "texto": "Si tu Wi-Fi no llega bien a toda la casa, tal vez el problema no sea el internet..."
+  },
+  {
+   "id": "r1b",
+   "texto": "Si tu Wi-Fi no llega bien a toda la casa, tal vez el problema no sea el internet..."
+  },
+  {
+   "id": "r2",
+   "texto": "sino la ubicación del router."
+  },
+  {
+   "id": "r2b",
+   "texto": "sino la ubicación del router."
+  },
+  {
+   "id": "r3",
+   "texto": "Colocar el router detrás del televisor, dentro de muebles, en esquinas o muy escondido, puede afectar la señal Wi-Fi."
+  },
+  {
+   "id": "r3b",
+   "texto": "Colocar el router detrás del televisor, dentro de muebles, en esquinas o muy escondido, puede afectar la señal Wi-Fi."
+  },
+  {
+   "id": "r4",
+   "texto": "La señal necesita salir con la menor cantidad de obstáculos posible, para distribuirse mejor dentro del hogar."
+  },
+  {
+   "id": "r4b",
+   "texto": "La señal necesita salir con la menor cantidad de obstáculos posible, para distribuirse mejor dentro del hogar."
+  },
+  {
+   "id": "r5",
+   "texto": "Lo ideal es colocar el router en un lugar abierto, en una zona céntrica y a una altura adecuada, para que la señal pueda distribuirse mejor."
+  },
+  {
+   "id": "r5b",
+   "texto": "Lo ideal es colocar el router en un lugar abierto, en una zona céntrica y a una altura adecuada, para que la señal pueda distribuirse mejor."
+  },
+  {
+   "id": "r6",
+   "texto": "Una mejor ubicación puede ayudarte a aprovechar mejor tu conexión dentro de casa."
+  },
+  {
+   "id": "r6b",
+   "texto": "Una mejor ubicación puede ayudarte a aprovechar mejor tu conexión dentro de casa."
+  },
+  {
+   "id": "r7",
+   "texto": "En Pléi Sénter Universal, trabajamos para brindarte una mejor experiencia de navegación."
+  },
+  {
+   "id": "r7b",
+   "texto": "En Pléi Sénter Universal, trabajamos para brindarte una mejor experiencia de navegación."
+  }
+ ]
+}
