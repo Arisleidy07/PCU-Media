@@ -1,0 +1,32 @@
+[
+  {
+    "id": "l1",
+    "segundos": 75.7,
+    "duracion": 5.92
+  },
+  {
+    "id": "l2",
+    "segundos": 84.2,
+    "duracion": 6.96
+  },
+  {
+    "id": "l3",
+    "segundos": 105.6,
+    "duracion": 9.28
+  },
+  {
+    "id": "l4",
+    "segundos": 72.6,
+    "duracion": 5.6
+  },
+  {
+    "id": "l5",
+    "segundos": 51.5,
+    "duracion": 3.12
+  },
+  {
+    "id": "l3b",
+    "segundos": 107.2,
+    "duracion": 9.36
+  }
+]
