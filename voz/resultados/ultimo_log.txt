@@ -1,35 +1,23 @@
-[0;93m2026-12-11 17:38:23.391003564 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[0;93m2026-12-11 18:02:47.699148837 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
 
 ********
 Warning: flash-attn is not installed. Will only run the manual PyTorch version. Please install flash-attn for faster inference.
 ********
  
-Fetching 4 files:   0%|          | 0/4 [00:00<?, ?it/s]Fetching 4 files: 100%|██████████| 4/4 [00:00<00:00, 3485.09it/s]
+Fetching 4 files:   0%|          | 0/4 [00:00<?, ?it/s]Fetching 4 files: 100%|██████████| 4/4 [00:00<00:00, 2791.55it/s]
 Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.
-{'id': 'r1', 'segundos': 71.6, 'duracion': 5.28}
+{'id': 'p1', 'segundos': 56.8, 'duracion': 6.16}
 Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.
-{'id': 'r1b', 'segundos': 74.4, 'duracion': 5.68}
+{'id': 'p2', 'segundos': 91.1, 'duracion': 11.52}
 Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.
-{'id': 'r2', 'segundos': 40.5, 'duracion': 2.16}
+{'id': 'p3', 'segundos': 84.4, 'duracion': 10.48}
 Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.
-{'id': 'r2b', 'segundos': 39.0, 'duracion': 2.08}
+{'id': 'p4', 'segundos': 80.4, 'duracion': 9.92}
 Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.
-{'id': 'r3', 'segundos': 102.5, 'duracion': 8.56}
+{'id': 'p5', 'segundos': 65.6, 'duracion': 7.92}
 Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.
-{'id': 'r3b', 'segundos': 103.3, 'duracion': 8.4}
+{'id': 'p6', 'segundos': 46.6, 'duracion': 4.96}
 Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.
-{'id': 'r4', 'segundos': 83.0, 'duracion': 6.32}
+{'id': 'p2b', 'segundos': 82.9, 'duracion': 10.24}
 Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.
-{'id': 'r4b', 'segundos': 84.9, 'duracion': 6.72}
-Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.
-{'id': 'r5', 'segundos': 102.2, 'duracion': 8.56}
-Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.
-{'id': 'r5b', 'segundos': 97.1, 'duracion': 8.08}
-Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.
-{'id': 'r6', 'segundos': 68.1, 'duracion': 5.04}
-Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.
-{'id': 'r6b', 'segundos': 65.1, 'duracion': 4.8}
-Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.
-{'id': 'r7', 'segundos': 69.2, 'duracion': 5.12}
-Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.
-{'id': 'r7b', 'segundos': 75.5, 'duracion': 5.76}
+{'id': 'p3b', 'segundos': 80.7, 'duracion': 10.4}
