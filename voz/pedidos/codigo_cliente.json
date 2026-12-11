@@ -1,0 +1,11 @@
+{
+ "id": "codigo_cliente",
+ "lineas": [
+  {"id": "l1", "texto": "¿Vas a pagar tu servicio de internet mediante transferencia bancaria? ¡Hay algo que no debes olvidar!"},
+  {"id": "l2", "texto": "Al realizar tu transferencia o depósito, recuerda colocar siempre tu código de cliente en el apartado de referencia."},
+  {"id": "l3", "texto": "Esto nos permite identificar, registrar y confirmar tu pago de manera más rápida, evitando inconvenientes al momento de aplicarlo a tu factura."},
+  {"id": "l4", "texto": "Antes de confirmar tu transferencia, verifica que hayas colocado tu código de cliente."},
+  {"id": "l5", "texto": "Gracias por preferir Pléi Sénter Universal."},
+  {"id": "l3b", "texto": "Esto nos permite identificar, registrar y confirmar tu pago de manera más rápida, evitando inconvenientes al momento de aplicarlo a tu factura."}
+ ]
+}
