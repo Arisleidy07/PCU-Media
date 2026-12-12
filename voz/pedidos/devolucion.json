@@ -1,0 +1,53 @@
+{
+ "id": "devolucion",
+ "lineas": [
+  {
+   "id": "d1",
+   "texto": "¿Tienes meses sin utilizar nuestro servicio de internet, y todavía conservas el router? Hay algo importante que debes saber."
+  },
+  {
+   "id": "d2",
+   "texto": "El router que instalamos en tu hogar es propiedad de Pléi Sénter Universal. Si no tienes planes de continuar utilizando nuestro servicio, debes devolverlo."
+  },
+  {
+   "id": "d3",
+   "texto": "Aunque tu servicio esté suspendido, o lleves tiempo sin utilizarlo, tu cuenta permanece registrada en nuestro sistema hasta que completes el proceso de cancelación."
+  },
+  {
+   "id": "d4",
+   "texto": "Evita inconvenientes que puedan afectar tu historial crediticio. Devuelve el equipo y formaliza la cancelación de tu servicio."
+  },
+  {
+   "id": "d5",
+   "texto": "Comunícate con nosotros para coordinar la entrega del equipo, y dejar tu cuenta debidamente cerrada y actualizada."
+  },
+  {
+   "id": "d6",
+   "texto": "Pléi Sénter Universal. Gracias por tu responsabilidad y colaboración."
+  },
+  {
+   "id": "d1b",
+   "texto": "¿Tienes meses sin utilizar nuestro servicio de internet, y todavía conservas el router? Hay algo importante que debes saber."
+  },
+  {
+   "id": "d2b",
+   "texto": "El router que instalamos en tu hogar es propiedad de Pléi Sénter Universal. Si no tienes planes de continuar utilizando nuestro servicio, debes devolverlo."
+  },
+  {
+   "id": "d3b",
+   "texto": "Aunque tu servicio esté suspendido, o lleves tiempo sin utilizarlo, tu cuenta permanece registrada en nuestro sistema hasta que completes el proceso de cancelación."
+  },
+  {
+   "id": "d4b",
+   "texto": "Evita inconvenientes que puedan afectar tu historial crediticio. Devuelve el equipo y formaliza la cancelación de tu servicio."
+  },
+  {
+   "id": "d5b",
+   "texto": "Comunícate con nosotros para coordinar la entrega del equipo, y dejar tu cuenta debidamente cerrada y actualizada."
+  },
+  {
+   "id": "d6b",
+   "texto": "Pléi Sénter Universal. Gracias por tu responsabilidad y colaboración."
+  }
+ ]
+}
