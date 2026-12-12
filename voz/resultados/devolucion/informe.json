@@ -1,0 +1,62 @@
+[
+  {
+    "id": "d1",
+    "segundos": 72.0,
+    "duracion": 7.68
+  },
+  {
+    "id": "d2",
+    "segundos": 88.4,
+    "duracion": 10.08
+  },
+  {
+    "id": "d3",
+    "segundos": 82.3,
+    "duracion": 9.28
+  },
+  {
+    "id": "d4",
+    "segundos": 70.5,
+    "duracion": 7.6
+  },
+  {
+    "id": "d5",
+    "segundos": 60.5,
+    "duracion": 6.32
+  },
+  {
+    "id": "d6",
+    "segundos": 50.1,
+    "duracion": 4.96
+  },
+  {
+    "id": "d1b",
+    "segundos": 73.6,
+    "duracion": 8.0
+  },
+  {
+    "id": "d2b",
+    "segundos": 89.3,
+    "duracion": 10.16
+  },
+  {
+    "id": "d3b",
+    "segundos": 81.5,
+    "duracion": 9.2
+  },
+  {
+    "id": "d4b",
+    "segundos": 70.2,
+    "duracion": 7.6
+  },
+  {
+    "id": "d5b",
+    "segundos": 62.9,
+    "duracion": 6.64
+  },
+  {
+    "id": "d6b",
+    "segundos": 52.1,
+    "duracion": 5.28
+  }
+]
