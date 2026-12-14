@@ -1,0 +1,112 @@
+[
+  {
+    "id": "w01a",
+    "segundos": 79.3,
+    "duracion": 5.84
+  },
+  {
+    "id": "w02a",
+    "segundos": 41.6,
+    "duracion": 2.24
+  },
+  {
+    "id": "w03a",
+    "segundos": 62.7,
+    "duracion": 4.4
+  },
+  {
+    "id": "w04a",
+    "segundos": 62.7,
+    "duracion": 4.32
+  },
+  {
+    "id": "w05a",
+    "segundos": 110.0,
+    "duracion": 8.88
+  },
+  {
+    "id": "w06a",
+    "segundos": 75.8,
+    "duracion": 5.68
+  },
+  {
+    "id": "w07a",
+    "segundos": 70.5,
+    "duracion": 5.2
+  },
+  {
+    "id": "w08a",
+    "segundos": 74.0,
+    "duracion": 5.6
+  },
+  {
+    "id": "w09a",
+    "segundos": 52.8,
+    "duracion": 3.36
+  },
+  {
+    "id": "w10a",
+    "segundos": 71.9,
+    "duracion": 5.28
+  },
+  {
+    "id": "w11a",
+    "segundos": 52.7,
+    "duracion": 3.28
+  },
+  {
+    "id": "w01b",
+    "segundos": 76.4,
+    "duracion": 5.84
+  },
+  {
+    "id": "w02b",
+    "segundos": 45.2,
+    "duracion": 2.56
+  },
+  {
+    "id": "w03b",
+    "segundos": 61.9,
+    "duracion": 4.32
+  },
+  {
+    "id": "w04b",
+    "segundos": 64.9,
+    "duracion": 4.64
+  },
+  {
+    "id": "w05b",
+    "segundos": 100.0,
+    "duracion": 8.0
+  },
+  {
+    "id": "w06b",
+    "segundos": 78.9,
+    "duracion": 5.92
+  },
+  {
+    "id": "w07b",
+    "segundos": 68.2,
+    "duracion": 4.88
+  },
+  {
+    "id": "w08b",
+    "segundos": 74.6,
+    "duracion": 5.6
+  },
+  {
+    "id": "w09b",
+    "segundos": 45.2,
+    "duracion": 2.64
+  },
+  {
+    "id": "w10b",
+    "segundos": 69.3,
+    "duracion": 5.04
+  },
+  {
+    "id": "w11b",
+    "segundos": 52.3,
+    "duracion": 3.2
+  }
+]
