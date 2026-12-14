@@ -1,0 +1,93 @@
+{
+ "id": "wifi_telefono",
+ "lineas": [
+  {
+   "id": "w01a",
+   "texto": "¿Tu teléfono tiene mala señal Wi-Fi, pero los demás dispositivos funcionan correctamente?"
+  },
+  {
+   "id": "w02a",
+   "texto": "Quizás el problema no sea tu internet."
+  },
+  {
+   "id": "w03a",
+   "texto": "No todos los dispositivos reciben la señal Wi-Fi de la misma manera."
+  },
+  {
+   "id": "w04a",
+   "texto": "Algunos tienen mejores antenas y mayor capacidad de recepción que otros."
+  },
+  {
+   "id": "w05a",
+   "texto": "Los dispositivos que han sufrido golpes, daños internos o contacto con líquidos pueden presentar problemas para recibir correctamente la señal Wi-Fi."
+  },
+  {
+   "id": "w06a",
+   "texto": "Antes de reportar una avería por mala señal Wi-Fi, realiza una prueba con otro teléfono."
+  },
+  {
+   "id": "w07a",
+   "texto": "Esto puede ayudarte a identificar si el problema está en tu dispositivo o en la conexión."
+  },
+  {
+   "id": "w08a",
+   "texto": "Recuerda que la calidad de tu experiencia de navegación no depende únicamente de tu proveedor."
+  },
+  {
+   "id": "w09a",
+   "texto": "El estado de tus dispositivos también influye."
+  },
+  {
+   "id": "w10a",
+   "texto": "Si el inconveniente continúa en varios dispositivos, comunícate con nosotros."
+  },
+  {
+   "id": "w11a",
+   "texto": "En Pléi Sénter Universal estamos para ayudarte."
+  },
+  {
+   "id": "w01b",
+   "texto": "¿Tu teléfono tiene mala señal Wi-Fi, pero los demás dispositivos funcionan correctamente?"
+  },
+  {
+   "id": "w02b",
+   "texto": "Quizás el problema no sea tu internet."
+  },
+  {
+   "id": "w03b",
+   "texto": "No todos los dispositivos reciben la señal Wi-Fi de la misma manera."
+  },
+  {
+   "id": "w04b",
+   "texto": "Algunos tienen mejores antenas y mayor capacidad de recepción que otros."
+  },
+  {
+   "id": "w05b",
+   "texto": "Los dispositivos que han sufrido golpes, daños internos o contacto con líquidos pueden presentar problemas para recibir correctamente la señal Wi-Fi."
+  },
+  {
+   "id": "w06b",
+   "texto": "Antes de reportar una avería por mala señal Wi-Fi, realiza una prueba con otro teléfono."
+  },
+  {
+   "id": "w07b",
+   "texto": "Esto puede ayudarte a identificar si el problema está en tu dispositivo o en la conexión."
+  },
+  {
+   "id": "w08b",
+   "texto": "Recuerda que la calidad de tu experiencia de navegación no depende únicamente de tu proveedor."
+  },
+  {
+   "id": "w09b",
+   "texto": "El estado de tus dispositivos también influye."
+  },
+  {
+   "id": "w10b",
+   "texto": "Si el inconveniente continúa en varios dispositivos, comunícate con nosotros."
+  },
+  {
+   "id": "w11b",
+   "texto": "En Pléi Sénter Universal estamos para ayudarte."
+  }
+ ]
+}
