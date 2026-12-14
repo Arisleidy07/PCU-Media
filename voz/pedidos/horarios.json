@@ -1,0 +1,53 @@
+{
+ "id": "horarios",
+ "lineas": [
+  {
+   "id": "h1",
+   "texto": "¿Sabías que la hora en que realizas tu pago también es importante?"
+  },
+  {
+   "id": "h2",
+   "texto": "Nuestra oficina principal labora de lunes a viernes, de ocho y treinta de la mañana a cinco y treinta de la tarde, y los sábados, de ocho y treinta de la mañana a doce y treinta del mediodía."
+  },
+  {
+   "id": "h3",
+   "texto": "Los pagos realizados mediante transferencias bancarias o depósitos después de nuestro horario laboral serán aplicados el próximo día laborable."
+  },
+  {
+   "id": "h4",
+   "texto": "Si realizas tu pago fuera del horario laboral el día de corte, tu servicio será suspendido hasta que podamos aplicar el pago correspondiente."
+  },
+  {
+   "id": "h5",
+   "texto": "Procura realizar tu pago en la fecha que te corresponde, ya sea el quince o el treinta, y dentro de nuestro horario laboral. Así nos ayudas a procesarlo a tiempo y evitas inconvenientes con tu servicio."
+  },
+  {
+   "id": "h6",
+   "texto": "Pléi Sénter Universal. Gracias por tu colaboración y comprensión."
+  },
+  {
+   "id": "h1b",
+   "texto": "¿Sabías que la hora en que realizas tu pago también es importante?"
+  },
+  {
+   "id": "h2b",
+   "texto": "Nuestra oficina principal labora de lunes a viernes, de ocho y treinta de la mañana a cinco y treinta de la tarde, y los sábados, de ocho y treinta de la mañana a doce y treinta del mediodía."
+  },
+  {
+   "id": "h3b",
+   "texto": "Los pagos realizados mediante transferencias bancarias o depósitos después de nuestro horario laboral serán aplicados el próximo día laborable."
+  },
+  {
+   "id": "h4b",
+   "texto": "Si realizas tu pago fuera del horario laboral el día de corte, tu servicio será suspendido hasta que podamos aplicar el pago correspondiente."
+  },
+  {
+   "id": "h5b",
+   "texto": "Procura realizar tu pago en la fecha que te corresponde, ya sea el quince o el treinta, y dentro de nuestro horario laboral. Así nos ayudas a procesarlo a tiempo y evitas inconvenientes con tu servicio."
+  },
+  {
+   "id": "h6b",
+   "texto": "Pléi Sénter Universal. Gracias por tu colaboración y comprensión."
+  }
+ ]
+}
