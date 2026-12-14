@@ -1,112 +1,112 @@
 [
   {
     "id": "w01a",
-    "segundos": 79.3,
-    "duracion": 5.84
+    "segundos": 73.3,
+    "duracion": 5.36
   },
   {
     "id": "w02a",
-    "segundos": 41.6,
-    "duracion": 2.24
+    "segundos": 46.2,
+    "duracion": 2.64
   },
   {
     "id": "w03a",
-    "segundos": 62.7,
-    "duracion": 4.4
+    "segundos": 58.5,
+    "duracion": 3.84
   },
   {
     "id": "w04a",
-    "segundos": 62.7,
-    "duracion": 4.32
+    "segundos": 62.4,
+    "duracion": 4.16
   },
   {
     "id": "w05a",
-    "segundos": 110.0,
-    "duracion": 8.88
+    "segundos": 102.9,
+    "duracion": 8.08
   },
   {
     "id": "w06a",
-    "segundos": 75.8,
-    "duracion": 5.68
+    "segundos": 81.2,
+    "duracion": 6.0
   },
   {
     "id": "w07a",
-    "segundos": 70.5,
-    "duracion": 5.2
+    "segundos": 67.9,
+    "duracion": 4.64
   },
   {
     "id": "w08a",
-    "segundos": 74.0,
-    "duracion": 5.6
+    "segundos": 83.5,
+    "duracion": 6.24
   },
   {
     "id": "w09a",
-    "segundos": 52.8,
-    "duracion": 3.36
+    "segundos": 55.5,
+    "duracion": 3.44
   },
   {
     "id": "w10a",
-    "segundos": 71.9,
-    "duracion": 5.28
+    "segundos": 63.0,
+    "duracion": 4.32
   },
   {
     "id": "w11a",
-    "segundos": 52.7,
-    "duracion": 3.28
+    "segundos": 53.1,
+    "duracion": 3.2
   },
   {
     "id": "w01b",
-    "segundos": 76.4,
-    "duracion": 5.84
+    "segundos": 82.9,
+    "duracion": 6.0
   },
   {
     "id": "w02b",
-    "segundos": 45.2,
+    "segundos": 45.3,
     "duracion": 2.56
   },
   {
     "id": "w03b",
-    "segundos": 61.9,
-    "duracion": 4.32
-  },
-  {
-    "id": "w04b",
-    "segundos": 64.9,
-    "duracion": 4.64
-  },
-  {
-    "id": "w05b",
-    "segundos": 100.0,
-    "duracion": 8.0
-  },
-  {
-    "id": "w06b",
-    "segundos": 78.9,
-    "duracion": 5.92
-  },
-  {
-    "id": "w07b",
-    "segundos": 68.2,
+    "segundos": 69.6,
     "duracion": 4.88
   },
   {
+    "id": "w04b",
+    "segundos": 63.6,
+    "duracion": 4.24
+  },
+  {
+    "id": "w05b",
+    "segundos": 113.6,
+    "duracion": 8.96
+  },
+  {
+    "id": "w06b",
+    "segundos": 77.8,
+    "duracion": 5.52
+  },
+  {
+    "id": "w07b",
+    "segundos": 70.0,
+    "duracion": 4.8
+  },
+  {
     "id": "w08b",
-    "segundos": 74.6,
-    "duracion": 5.6
+    "segundos": 68.4,
+    "duracion": 4.72
   },
   {
     "id": "w09b",
-    "segundos": 45.2,
-    "duracion": 2.64
+    "segundos": 53.8,
+    "duracion": 3.36
   },
   {
     "id": "w10b",
-    "segundos": 69.3,
-    "duracion": 5.04
+    "segundos": 71.2,
+    "duracion": 5.12
   },
   {
     "id": "w11b",
-    "segundos": 52.3,
+    "segundos": 51.5,
     "duracion": 3.2
   }
 ]
