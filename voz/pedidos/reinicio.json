@@ -1,0 +1,61 @@
+{
+ "id": "reinicio",
+ "lineas": [
+  {
+   "id": "n1a",
+   "texto": "¿Alguna vez has reiniciado tu router y tu internet ha vuelto a funcionar correctamente? Esto tiene una explicación."
+  },
+  {
+   "id": "n2a",
+   "texto": "Aunque parezca un equipo sencillo, tu router funciona como una pequeña computadora que trabaja las veinticuatro horas del día, administrando las conexiones y distribuyendo información entre tus dispositivos."
+  },
+  {
+   "id": "n3a",
+   "texto": "Con el tiempo, pueden acumularse datos temporales, conexiones bloqueadas o pequeños errores que afectan el funcionamiento del router."
+  },
+  {
+   "id": "n4a",
+   "texto": "Al desconectar el equipo de la corriente, se detienen sus procesos y se elimina la información almacenada en su memoria temporal."
+  },
+  {
+   "id": "n5a",
+   "texto": "Cuando vuelves a conectarlo, el router inicia sus procesos nuevamente y restablece la conexión con la red. Esto puede ayudar a solucionar algunos problemas de navegación."
+  },
+  {
+   "id": "n6a",
+   "texto": "Recuerda: reiniciar tu router no es lo mismo que presionar el botón reset. Ese botón puede borrar la configuración de tu equipo."
+  },
+  {
+   "id": "n7a",
+   "texto": "Si después de reiniciar tu equipo el inconveniente continúa, comunícate con nosotros. En Pléi Sénter Universal estamos para servirte."
+  },
+  {
+   "id": "n1b",
+   "texto": "¿Alguna vez has reiniciado tu router y tu internet ha vuelto a funcionar correctamente? Esto tiene una explicación."
+  },
+  {
+   "id": "n2b",
+   "texto": "Aunque parezca un equipo sencillo, tu router funciona como una pequeña computadora que trabaja las veinticuatro horas del día, administrando las conexiones y distribuyendo información entre tus dispositivos."
+  },
+  {
+   "id": "n3b",
+   "texto": "Con el tiempo, pueden acumularse datos temporales, conexiones bloqueadas o pequeños errores que afectan el funcionamiento del router."
+  },
+  {
+   "id": "n4b",
+   "texto": "Al desconectar el equipo de la corriente, se detienen sus procesos y se elimina la información almacenada en su memoria temporal."
+  },
+  {
+   "id": "n5b",
+   "texto": "Cuando vuelves a conectarlo, el router inicia sus procesos nuevamente y restablece la conexión con la red. Esto puede ayudar a solucionar algunos problemas de navegación."
+  },
+  {
+   "id": "n6b",
+   "texto": "Recuerda: reiniciar tu router no es lo mismo que presionar el botón reset. Ese botón puede borrar la configuración de tu equipo."
+  },
+  {
+   "id": "n7b",
+   "texto": "Si después de reiniciar tu equipo el inconveniente continúa, comunícate con nosotros. En Pléi Sénter Universal estamos para servirte."
+  }
+ ]
+}
