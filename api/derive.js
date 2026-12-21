@@ -34,10 +34,42 @@ sharp.concurrency(1);
 // Una misma instancia atiende varias peticiones a la vez y decodificar 4K consume
 // mucha memoria: cada tipo de trabajo espera su turno en lugar de agotarla.
 const turns = { thumb: Promise.resolve(), stream: Promise.resolve() };
+const TIME_LIMIT = { thumb: 90000, stream: 285000 };
 function inTurn(stage, job) {
-  const run = turns[stage].then(job);
+  const run = turns[stage].then(() => {
+    let timer;
+    const limit = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("tiempo agotado")), TIME_LIMIT[stage]);
+    });
+    return Promise.race([job(), limit]).finally(() => clearTimeout(timer));
+  });
   turns[stage] = run.catch(() => {});
   return run;
+}
+
+// Lee en bloques cortos y se detiene en cuanto ffmpeg salta a otro punto. Con una
+// lectura continua, cada salto dejaba una conexión con Storage retenida.
+async function sendInBlocks(file, start, end, res) {
+  let size = 512 * 1024;
+  for (let pos = start; pos <= end && !res.destroyed; ) {
+    const last = Math.min(pos + size - 1, end);
+    const [block] = await file.download({ start: pos, end: last, validation: false });
+    if (res.destroyed) return;
+    if (!res.write(block)) {
+      await new Promise((next) => {
+        const go = () => {
+          res.off("drain", go);
+          res.off("close", go);
+          next();
+        };
+        res.on("drain", go);
+        res.on("close", go);
+      });
+    }
+    pos = last + 1;
+    size = Math.min(size * 2, 8 * 1024 * 1024);
+  }
+  res.end();
 }
 
 // ffmpeg lee el video por rangos a través de un servidor local: así solo se
@@ -57,13 +89,10 @@ async function withRangeServer(file, size, fn) {
       ...(m ? { "Content-Range": `bytes ${start}-${end}/${size}` } : {}),
     });
     if (req.method === "HEAD") return res.end();
-    const stream = file.createReadStream({ start, end, validation: false });
-    stream.on("error", (e) => {
+    sendInBlocks(file, start, end, res).catch((e) => {
       if (!res.destroyed) console.error("Lectura de Storage:", e.message);
       res.destroy();
     });
-    res.on("close", () => stream.destroy());
-    stream.pipe(res);
   });
   await new Promise((ok, ko) => server.once("error", ko).listen(0, "127.0.0.1", ok));
   try {
@@ -92,7 +121,7 @@ function ffmpeg(args, { timeout = 60000, allowFail = false } = {}) {
 }
 
 async function probe(input) {
-  const { stderr } = await ffmpeg(["-i", input], { allowFail: true });
+  const { stderr } = await ffmpeg(["-i", input], { allowFail: true, timeout: 25000 });
   const d = /Duration: (\d+):(\d+):([\d.]+)/.exec(stderr);
   const v = /Stream #.*?Video: (\w+).*?, (\d{2,5})x(\d{2,5})/.exec(stderr);
   if (!v) throw new Error(`Video no legible: ${stderr.trim().split("\n").slice(-4).join(" | ") || "ffmpeg terminó sin respuesta"}`);
@@ -175,7 +204,7 @@ async function makeThumb(bucket, id, data) {
     for (const at of [Math.min(1, info.duration * 0.2), info.duration * 0.3, info.duration * 0.55]) {
       const r = await ffmpeg(
         ["-threads", "1", "-ss", at.toFixed(2), "-i", input, "-frames:v", "1", "-an", "-f", "image2pipe", "-c:v", "png", "-"],
-        { allowFail: true },
+        { allowFail: true, timeout: 25000 },
       );
       if (!r.stdout.length) continue;
       frame = r.stdout;
