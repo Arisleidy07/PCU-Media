@@ -29,6 +29,16 @@ const STREAM_MAX_BPS = 6.5e6; // por encima, un teléfono se corta con facilidad
 const LEASE_MS = 6 * 60 * 1000; // evita que dos personas procesen lo mismo a la vez
 
 sharp.cache(false);
+sharp.concurrency(1);
+
+// Una misma instancia atiende varias peticiones a la vez y decodificar 4K consume
+// mucha memoria: cada tipo de trabajo espera su turno en lugar de agotarla.
+const turns = { thumb: Promise.resolve(), stream: Promise.resolve() };
+function inTurn(stage, job) {
+  const run = turns[stage].then(job);
+  turns[stage] = run.catch(() => {});
+  return run;
+}
 
 // ffmpeg lee el video por rangos a través de un servidor local: así solo se
 // descargan los fragmentos necesarios y no el archivo completo.
@@ -48,7 +58,10 @@ async function withRangeServer(file, size, fn) {
     });
     if (req.method === "HEAD") return res.end();
     const stream = file.createReadStream({ start, end, validation: false });
-    stream.on("error", () => res.destroy());
+    stream.on("error", (e) => {
+      if (!res.destroyed) console.error("Lectura de Storage:", e.message);
+      res.destroy();
+    });
     res.on("close", () => stream.destroy());
     stream.pipe(res);
   });
@@ -82,7 +95,7 @@ async function probe(input) {
   const { stderr } = await ffmpeg(["-i", input], { allowFail: true });
   const d = /Duration: (\d+):(\d+):([\d.]+)/.exec(stderr);
   const v = /Stream #.*?Video: (\w+).*?, (\d{2,5})x(\d{2,5})/.exec(stderr);
-  if (!v) throw new Error("El archivo no contiene video legible");
+  if (!v) throw new Error(`Video no legible: ${stderr.trim().split("\n").slice(-4).join(" | ") || "ffmpeg terminó sin respuesta"}`);
   return {
     duration: d ? Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3]) : 0,
     codec: v[1],
@@ -161,7 +174,7 @@ async function makeThumb(bucket, id, data) {
     let frame = null;
     for (const at of [Math.min(1, info.duration * 0.2), info.duration * 0.3, info.duration * 0.55]) {
       const r = await ffmpeg(
-        ["-ss", at.toFixed(2), "-i", input, "-frames:v", "1", "-an", "-f", "image2pipe", "-c:v", "png", "-"],
+        ["-threads", "1", "-ss", at.toFixed(2), "-i", input, "-frames:v", "1", "-an", "-f", "image2pipe", "-c:v", "png", "-"],
         { allowFail: true },
       );
       if (!r.stdout.length) continue;
@@ -194,7 +207,7 @@ async function makeStream(bucket, id, data) {
         playable && !heavy
           ? ["-i", input, "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy"] // sin recodificar
           : [
-              "-i", input, "-map", "0:v:0", "-map", "0:a:0?",
+              "-threads", "2", "-i", input, "-map", "0:v:0", "-map", "0:a:0?",
               "-vf", `scale='min(${STREAM_SIDE},iw)':'min(${STREAM_SIDE},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`,
               "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
               "-maxrate", "5500k", "-bufsize", "9000k", "-pix_fmt", "yuv420p",
@@ -253,9 +266,11 @@ module.exports = async (req, res) => {
     if (claim.status === 404) return send(404, { error: "Archivo no encontrado" });
     if (claim.status) return send(claim.status, { file: publicDerived(claim.data) });
 
-    const result = stage === "stream"
-      ? await makeStream(bucket, id, claim.data)
-      : { version: DERIVED_VERSION, ...(await makeThumb(bucket, id, claim.data)) };
+    const result = await inTurn(stage, async () =>
+      stage === "stream"
+        ? makeStream(bucket, id, claim.data)
+        : { version: DERIVED_VERSION, ...(await makeThumb(bucket, id, claim.data)) },
+    );
 
     const update = { [`derived.${stage}At`]: admin.firestore.FieldValue.delete() };
     for (const [k, v] of Object.entries(result)) if (v != null) update[`derived.${k}`] = v;
