@@ -207,7 +207,7 @@ async function makeStream(bucket, id, data) {
         playable && !heavy
           ? ["-i", input, "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy"] // sin recodificar
           : [
-              "-threads", "2", "-i", input, "-map", "0:v:0", "-map", "0:a:0?",
+              "-i", input, "-map", "0:v:0", "-map", "0:a:0?",
               "-vf", `scale='min(${STREAM_SIDE},iw)':'min(${STREAM_SIDE},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`,
               "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
               "-maxrate", "5500k", "-bufsize", "9000k", "-pix_fmt", "yuv420p",
