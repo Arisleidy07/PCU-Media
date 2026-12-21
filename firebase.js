@@ -27,6 +27,7 @@ try {
     upload(path, file, onProgress) {
       const task = uploadBytesResumable(ref(storage, path), file, {
         contentType: file.type || "application/octet-stream",
+        cacheControl: "private, max-age=31536000, immutable",
       });
       const promise = new Promise((resolve, reject) => {
         task.on(
@@ -56,11 +57,9 @@ try {
 
 window.dispatchEvent(new CustomEvent("firebase-ready"));
 
-// Analytics (no crítico): se carga después, sin bloquear la app
+// Analytics (no crítico): app.js carga este archivo cuando la galería ya está lista
 if (window.pcuFirebase.ready && location.hostname !== "localhost") {
-  setTimeout(() => {
-    import("https://www.gstatic.com/firebasejs/9.17.2/firebase-analytics.js")
-      .then(({ getAnalytics }) => getAnalytics())
-      .catch(() => {});
-  }, 3000);
+  import("https://www.gstatic.com/firebasejs/9.17.2/firebase-analytics.js")
+    .then(({ getAnalytics }) => getAnalytics())
+    .catch(() => {});
 }

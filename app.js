@@ -5,7 +5,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "2.0.0";
+  const VERSION = "2.1.0";
 
   // ---------- Utilidades ----------
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -244,15 +244,13 @@
     flat: [],
     path: null,
     files: [],
-    filesLoading: false,
     filter: "all",
     sort: store.get("pcu_sort", "custom"),
     query: "",
-    stats: null,
     folderOrder: store.get("pcu_folder_order", {}),
     treeOpen: new Set(store.get("pcu_tree_open", [])),
     localMeta: store.get("pcu_file_meta", {}),
-    cache: new Map(), // path -> Promise<files[]>
+    byFolder: new Map(), // carpeta -> archivos (toda la biblioteca en memoria)
     viewer: null, // { list, index }
     installPrompt: null,
   };
@@ -272,28 +270,16 @@
     };
   }
 
-  function getFiles(path, { force = false } = {}) {
-    const key = path || "";
-    if (!force && state.cache.has(key)) return state.cache.get(key);
-    const p = api
-      .get(`/api/files?${api.q({ path: key })}`)
-      .then((d) => (Array.isArray(d.files) ? d.files.map(normalizeFile) : []))
-      .catch((e) => {
-        state.cache.delete(key);
-        throw e;
-      });
-    state.cache.set(key, p);
-    return p;
-  }
+  // La biblioteca completa se pide una vez y se guarda en este dispositivo:
+  // al volver a abrir la app aparece al instante y se actualiza en segundo plano.
+  const LIBRARY_KEY = "pcu_library";
+  let libraryText = "";
+  let libraryAt = 0;
+  let librarySeq = 0; // cambia con cada modificación local
 
-  function invalidate(...paths) {
-    for (const p of paths) state.cache.delete(p || "");
-  }
+  const filesIn = (path) => state.byFolder.get(path || "") || [];
 
-  async function loadTree() {
-    const data = await api.get("/api/folders");
-    state.tree = Array.isArray(data.children) ? data.children : [];
-    applyFolderOrder();
+  function rebuildFlat() {
     state.flat = [];
     const walk = (nodes, depth) => {
       for (const n of nodes) {
@@ -302,7 +288,107 @@
       }
     };
     walk(state.tree, 0);
+  }
+
+  function applyLibrary(text) {
+    const data = JSON.parse(text);
+    if (!Array.isArray(data.folders) || !data.files) throw new Error("Respuesta no válida del servidor");
+    state.tree = data.folders;
+    applyFolderOrder();
+    rebuildFlat();
+    // Se conservan los objetos ya conocidos: así las tarjetas y el visor abiertos
+    // siguen siendo los mismos y no parpadean al actualizar.
+    const known = new Map();
+    for (const list of state.byFolder.values()) for (const f of list) known.set(f.id, f);
+    state.byFolder = new Map(
+      Object.entries(data.files).map(([folder, list]) => [
+        folder,
+        list.map((raw) => {
+          const fresh = normalizeFile(raw);
+          const old = known.get(raw.id);
+          return old ? Object.assign(old, fresh) : fresh;
+        }),
+      ]),
+    );
+    libraryText = text;
     state.treeLoaded = true;
+  }
+
+  function restoreLibrary() {
+    try {
+      const text = localStorage.getItem(LIBRARY_KEY);
+      if (text) applyLibrary(text);
+    } catch (_) {
+      localStorage.removeItem(LIBRARY_KEY);
+    }
+    return state.treeLoaded;
+  }
+
+  // Devuelve true si había algo nuevo
+  async function loadLibrary() {
+    for (;;) {
+      const seq = librarySeq;
+      // index.html adelanta la primera petición para no esperar a este archivo
+      const early = window.__pcuLibrary;
+      window.__pcuLibrary = null;
+      let res = early ? await early.catch(() => null) : null;
+      if (!res || !res.ok) {
+        res = await fetch("/api/library").catch(() => null);
+      }
+      if (!res) {
+        throw new Error(navigator.onLine ? "No se pudo conectar con el servidor" : "Sin conexión a internet");
+      }
+      const text = await res.text();
+      if (!res.ok) {
+        let msg = "";
+        try {
+          msg = JSON.parse(text).error;
+        } catch (_) {}
+        throw new Error(msg || `Error del servidor (${res.status})`);
+      }
+      // Si algo cambió mientras llegaba la respuesta, está desfasada: pedir otra
+      if (seq !== librarySeq) continue;
+      libraryAt = Date.now();
+      if (text === libraryText) return false;
+      applyLibrary(text);
+      try {
+        localStorage.setItem(LIBRARY_KEY, text);
+      } catch (_) {}
+      return true;
+    }
+  }
+
+  // Actualiza datos y pantalla; las llamadas simultáneas comparten la petición
+  let refreshing = null;
+  function refreshLibrary() {
+    if (!refreshing) {
+      refreshing = loadLibrary()
+        .then((changed) => {
+          if (changed) refreshScreen();
+          return changed;
+        })
+        .finally(() => (refreshing = null));
+    }
+    return refreshing;
+  }
+
+  function refreshScreen() {
+    renderTree();
+    renderCrumbs();
+    if (dragState.el) return; // no mover tarjetas mientras se arrastran
+    renderView();
+  }
+
+  // Tras una modificación: descarta respuestas en curso y sincroniza por detrás
+  function changed() {
+    librarySeq++;
+    libraryText = "";
+    refreshLibrary().catch(() => {});
+  }
+
+  function refreshIfStale(ms = 30000) {
+    if (document.visibilityState !== "visible" || !navigator.onLine) return;
+    if (Date.now() - libraryAt > ms) refreshLibrary().catch(() => {});
   }
 
   function applyFolderOrder() {
@@ -331,15 +417,6 @@
 
   const parentOf = (p) => String(p || "").split("/").slice(0, -1).join("/");
   const nameOf = (p) => String(p || "").split("/").pop();
-
-  async function loadStats() {
-    try {
-      state.stats = await api.get("/api/stats");
-    } catch (_) {
-      state.stats = null;
-    }
-    renderStats();
-  }
 
   // Migra descripciones guardadas solo en este dispositivo al servidor
   const migrating = new Set();
@@ -529,6 +606,7 @@
     activeMenu = null;
     m.layer.remove();
     m.menu.remove();
+    document.removeEventListener("pointerdown", m.outside, true);
     if (m.anchor && m.anchor.setAttribute) m.anchor.setAttribute("aria-expanded", "false");
   }
 
@@ -559,8 +637,18 @@
       e.preventDefault();
       closeMenu();
     });
+    // En escritorio el menú se cierra al pulsar fuera sin «comerse» ese clic
+    const outside = (e) => {
+      if (sheet || menu.contains(e.target)) return;
+      closeMenu();
+      if (anchor && anchor.contains && anchor.contains(e.target)) {
+        // Pulsar otra vez el mismo botón solo cierra
+        window.addEventListener("click", (c) => { c.preventDefault(); c.stopPropagation(); }, { capture: true, once: true });
+      }
+    };
+    document.addEventListener("pointerdown", outside, true);
     document.body.append(layer, menu);
-    activeMenu = { layer, menu, anchor };
+    activeMenu = { layer, menu, anchor, outside };
     if (anchor && anchor.setAttribute) anchor.setAttribute("aria-expanded", "true");
 
     if (!sheet) {
@@ -619,7 +707,11 @@
       },
       { passive: true },
     );
-    const cancel = () => clearTimeout(timer);
+    const cancel = () => {
+      clearTimeout(timer);
+      // Si el navegador no emite el clic posterior, no bloquear el siguiente toque
+      if (fired) setTimeout(() => (fired = false), 350);
+    };
     target.addEventListener("touchend", cancel, { passive: true });
     target.addEventListener("touchcancel", cancel, { passive: true });
     // Evita el clic que sigue a una pulsación larga
@@ -670,7 +762,7 @@
     }
   }
 
-  async function route() {
+  function route() {
     const path = pathFromHash();
     const changed = path !== state.path;
     state.path = path;
@@ -687,7 +779,8 @@
     }
     renderTree();
     renderCrumbs();
-    await renderView();
+    renderView();
+    if (state.treeLoaded) refreshIfStale();
   }
 
   function renderCrumbs() {
@@ -801,39 +894,16 @@
   // =========================================================
   // Vistas
   // =========================================================
-  let renderToken = 0;
-
-  async function renderView() {
-    const token = ++renderToken;
+  function renderView() {
     const view = $("#view");
     if (!state.path) {
       renderHome(view);
-      hideSplash();
-      return;
-    }
-    // Vista de carpeta
-    view.innerHTML = folderSkeleton();
-    state.filesLoading = true;
-    try {
-      const files = await getFiles(state.path);
-      if (token !== renderToken) return;
-      state.files = files;
-      state.filesLoading = false;
+    } else if (!state.treeLoaded) {
+      view.innerHTML = folderSkeleton();
+    } else {
+      state.files = filesIn(state.path);
       renderFolder(view);
-      migrateLocalDescriptions(files);
-    } catch (e) {
-      if (token !== renderToken) return;
-      state.filesLoading = false;
-      view.innerHTML = emptyHtml({
-        icon: I.alert,
-        title: "No se pudo abrir la carpeta",
-        text: e.message,
-        actions: `<button class="btn btn--ghost" data-retry>${I.refresh}<span>Reintentar</span></button>`,
-      });
-      $("[data-retry]", view).addEventListener("click", () => {
-        invalidate(state.path);
-        renderView();
-      });
+      migrateLocalDescriptions(state.files);
     }
     hideSplash();
   }
@@ -900,23 +970,21 @@
       const nb = $("[data-new-folder]", view);
       if (nb) nb.addEventListener("click", () => createFolderDialog(""));
     } else {
-      for (const n of folders) grid.appendChild(folderCard(n, !!q));
+      const cards = folders.map((n) => folderCard(n, !!q));
+      loadFirst(cards, 12);
+      grid.append(...cards);
     }
 
     // Archivos guardados fuera de carpetas (si existen)
     if (!q) {
-      getFiles("")
-        .then((files) => {
-          if (!files.length || state.path !== "") return;
-          const host = $("#rootFiles");
-          if (!host) return;
-          host.innerHTML = `
-            <div class="section-head section-gap"><h2 class="section-title">Archivos sin carpeta</h2></div>
-            <div class="media-grid"></div>`;
-          const g = $(".media-grid", host);
-          files.forEach((f) => g.appendChild(mediaCard(f, files)));
-        })
-        .catch(() => {});
+      const files = filesIn("");
+      if (files.length) {
+        const host = $("#rootFiles", view);
+        host.innerHTML = `
+          <div class="section-head section-gap"><h2 class="section-title">Archivos sin carpeta</h2></div>
+          <div class="media-grid"></div>`;
+        $(".media-grid", host).append(...files.map((f) => mediaCard(f, files)));
+      }
     }
   }
 
@@ -931,31 +999,17 @@
   function renderStats() {
     const box = $("#stats");
     if (!box) return;
-    const s = state.stats;
-    for (const k of ["folders", "videos", "images"]) {
-      const v = $(`[data-stat="${k}"]`, box);
-      if (v) {
-        let n = s ? s[k] : null;
-        if (k === "folders" && state.treeLoaded) n = state.flat.length;
-        v.textContent = n == null ? "—" : Number(n).toLocaleString("es");
+    const count = { folders: state.flat.length, videos: 0, images: 0 };
+    for (const list of state.byFolder.values()) {
+      for (const f of list) {
+        if (f.type === "video") count.videos++;
+        else if (f.type === "image") count.images++;
       }
     }
+    for (const k of Object.keys(count)) {
+      $(`[data-stat="${k}"]`, box).textContent = state.treeLoaded ? count[k].toLocaleString("es") : "—";
+    }
   }
-
-  // Carga perezosa de portadas de carpetas
-  const coverObserver =
-    "IntersectionObserver" in window
-      ? new IntersectionObserver(
-          (entries) => {
-            for (const en of entries) {
-              if (!en.isIntersecting) continue;
-              coverObserver.unobserve(en.target);
-              en.target._loadCover && en.target._loadCover();
-            }
-          },
-          { rootMargin: "300px" },
-        )
-      : null;
 
   function folderCard(node, showPath) {
     const subCount = (node.children || []).length;
@@ -982,41 +1036,20 @@
     onLongPress(card, (pt, isMouse) => openFolderMenu(node, more, isMouse ? pt : null));
     makeDropTarget(card, node.path);
 
-    card._loadCover = async () => {
-      try {
-        const files = await getFiles(node.path);
-        const cover = $(".folder-card__cover", card);
-        const meta = $(".folder-card__meta", card);
-        const parts = [fmt.count(files.length, "archivo", "archivos")];
-        if (subCount) parts.push(fmt.count(subCount, "subcarpeta", "subcarpetas"));
-        if (!showPath) meta.textContent = parts.join(" · ");
-        const visual = files.filter((f) => f.type === "image" || f.type === "video").slice(0, 3);
-        if (!visual.length) return;
-        cover.className = `folder-card__cover n-${visual.length}`;
-        cover.replaceChildren(
-          ...visual.map((f) => {
-            if (f.type === "image") {
-              const img = new Image();
-              img.alt = "";
-              img.decoding = "async";
-              img.loading = "lazy";
-              img.src = f.url;
-              return img;
-            }
-            const v = document.createElement("video");
-            v.muted = true;
-            v.playsInline = true;
-            v.preload = "metadata";
-            v.src = `${f.url}#t=0.1`;
-            v.setAttribute("aria-hidden", "true");
-            v.tabIndex = -1;
-            return v;
-          }),
-        );
-      } catch (_) {}
-    };
-    if (coverObserver) coverObserver.observe(card);
-    else card._loadCover();
+    const files = filesIn(node.path);
+    if (!showPath) {
+      const parts = [fmt.count(files.length, "archivo", "archivos")];
+      if (subCount) parts.push(fmt.count(subCount, "subcarpeta", "subcarpetas"));
+      $(".folder-card__meta", card).textContent = parts.join(" · ");
+    }
+    const visual = files.filter(isMedia).slice(0, 3);
+    visual.forEach(ensureDerived);
+    const covers = visual.filter(thumbSrc);
+    if (covers.length) {
+      const cover = $(".folder-card__cover", card);
+      cover.className = `folder-card__cover n-${covers.length}`;
+      cover.replaceChildren(...covers.map((f) => thumbImage(thumbSrc(f))));
+    }
     return card;
   }
 
@@ -1167,41 +1200,116 @@
       );
       return;
     }
-    const frag = document.createDocumentFragment();
-    list.forEach((f) => frag.appendChild(mediaCard(f, list)));
-    grid.replaceChildren(frag);
+    const cards = list.map((f) => mediaCard(f, list));
+    loadFirst(cards, 16);
+    grid.replaceChildren(...cards);
     setupReorder(grid);
   }
 
+  // ----- Miniaturas -----
+  const SMALL_IMAGE = 400 * 1024;
+  // Nunca se usa un original pesado ni un video como miniatura
+  const thumbSrc = (f) => f.thumbUrl || (f.type === "image" && f.size <= SMALL_IMAGE ? f.url : "");
+
+  function thumbImage(src) {
+    const img = new Image();
+    img.alt = "";
+    img.decoding = "async";
+    img.loading = "lazy";
+    img.draggable = false;
+    const show = () => img.classList.add("is-loaded");
+    img.onload = show;
+    img.onerror = show;
+    img.src = src;
+    if (img.complete) show();
+    return img;
+  }
+
+  // Las primeras tarjetas (lo que se ve al entrar) no esperan a la carga diferida
+  function loadFirst(cards, n) {
+    for (const card of cards.slice(0, n)) {
+      for (const img of $$("img", card)) img.loading = "eager";
+    }
+  }
+
+  // Pide al servidor las versiones ligeras que falten (por turnos)
+  const derive = { queue: [], seen: new Set(), thumb: 0, stream: 0 };
+  const DERIVE_LIMIT = { thumb: 2, stream: 1 }; // un video largo no frena las miniaturas
+  function ensureDerived(file, { stream = false } = {}) {
+    if (!isMedia(file) || !file.id || file.derivedReady) return;
+    if (!file.thumbUrl) enqueueDerive(file.id, "thumb");
+    if (stream && file.type === "video" && !file.playUrl) enqueueDerive(file.id, "stream");
+  }
+  function enqueueDerive(id, stage) {
+    const key = `${id}:${stage}`;
+    if (derive.seen.has(key)) return;
+    derive.seen.add(key);
+    derive.queue.push({ id, stage });
+    pumpDerive();
+  }
+  function pumpDerive() {
+    for (;;) {
+      const i = derive.queue.findIndex((j) => derive[j.stage] < DERIVE_LIMIT[j.stage]);
+      if (i < 0) return;
+      const [job] = derive.queue.splice(i, 1);
+      derive[job.stage]++;
+      api
+        .post("/api/derive", job)
+        .then((d) => applyDerived(job.id, d.file || {}))
+        .catch(() => {}) // la tarjeta conserva su icono; se reintenta en otra visita
+        .finally(() => {
+          derive[job.stage]--;
+          pumpDerive();
+        });
+    }
+  }
+  function applyDerived(id, patch) {
+    for (const list of state.byFolder.values()) {
+      const f = list.find((x) => x.id === id);
+      if (!f) continue;
+      const hadThumb = !!f.thumbUrl;
+      Object.assign(f, patch);
+      if (hadThumb || !f.thumbUrl) return;
+      if (state.path) {
+        const card = $(`.card[data-path="${CSS.escape(f.path)}"]`);
+        if (card) card.replaceWith(mediaCard(f, card._list));
+      } else if (!layers.length && !activeMenu) {
+        renderView();
+      }
+      return;
+    }
+  }
+
   // ----- Tarjeta de archivo -----
-  const thumbObserver =
-    "IntersectionObserver" in window
-      ? new IntersectionObserver(
-          (entries) => {
-            for (const en of entries) {
-              if (!en.isIntersecting) continue;
-              thumbObserver.unobserve(en.target);
-              en.target._load && en.target._load();
-            }
-          },
-          { rootMargin: "400px" },
-        )
-      : null;
+  const cardCache = new WeakMap(); // archivo -> { card, sig }
 
   function mediaCard(file, list) {
+    const sig = [file.path, file.name, file.size, thumbSrc(file), file.duration, +file.date].join("|");
+    const hit = cardCache.get(file);
+    if (hit && hit.sig === sig) {
+      hit.card._list = list;
+      hit.card.classList.remove("is-pending", "is-dragging");
+      return hit.card;
+    }
+    const card = buildCard(file);
+    card._list = list;
+    cardCache.set(file, { card, sig });
+    return card;
+  }
+
+  function buildCard(file) {
     const isVideo = file.type === "video";
-    const isImage = file.type === "image";
     const metaParts = [fmt.size(file.size)];
     if (file.date) metaParts.push(fmt.date(file.date));
+    const src = thumbSrc(file);
+    ensureDerived(file);
+    // En un video sin portada basta con el botón de reproducir
+    const placeholder = isVideo ? "" : `${file.type === "image" ? I.image : I.file}<span>${esc(fmt.ext(file.name))}</span>`;
     const card = el(`
       <article class="card" data-path="${esc(file.path)}">
         <button class="card__media" type="button" aria-label="Abrir ${esc(file.name)}">
-          ${
-            isImage || isVideo
-              ? ""
-              : `<div class="card__doc"><div>${I.file}<span>${esc(fmt.ext(file.name))}</span></div></div>`
-          }
-          ${isVideo ? `<span class="card__play">${I.play}</span><span class="badge badge--br" data-dur>${I.video}<span>Video</span></span>` : ""}
+          ${src ? "" : `<div class="card__doc"><div>${placeholder}</div></div>`}
+          ${isVideo ? `<span class="card__play">${I.play}</span><span class="badge badge--br">${I.video}<span>${file.duration ? fmt.duration(file.duration) : "Video"}</span></span>` : ""}
         </button>
         <div class="card__body">
           <div class="card__text">
@@ -1212,56 +1320,10 @@
         </div>
       </article>`);
     const media = $(".card__media", card);
+    if (src) media.prepend(thumbImage(src));
+    if (isVideo && !device.coarse) setupHoverPreview(card, media, file);
 
-    if (isImage || isVideo) {
-      media._load = () => {
-        if (isImage) {
-          const img = new Image();
-          img.alt = "";
-          img.decoding = "async";
-          img.onload = () => img.classList.add("is-loaded");
-          img.onerror = () => img.classList.add("is-loaded");
-          img.src = file.url;
-          media.prepend(img);
-        } else {
-          const v = document.createElement("video");
-          v.muted = true;
-          v.playsInline = true;
-          v.preload = "metadata";
-          v.disablePictureInPicture = true;
-          v.setAttribute("aria-hidden", "true");
-          v.tabIndex = -1;
-          v.src = `${file.url}#t=0.1`;
-          v.addEventListener(
-            "loadedmetadata",
-            () => {
-              const badge = $("[data-dur] span", card);
-              if (badge && isFinite(v.duration)) badge.textContent = fmt.duration(v.duration);
-            },
-            { once: true },
-          );
-          media.prepend(v);
-          // Vista previa al pasar el ratón (solo escritorio)
-          if (!device.coarse) {
-            card.addEventListener("mouseenter", () => {
-              card.classList.add("is-previewing");
-              v.play().catch(() => {});
-            });
-            card.addEventListener("mouseleave", () => {
-              card.classList.remove("is-previewing");
-              v.pause();
-              try {
-                v.currentTime = 0.1;
-              } catch (_) {}
-            });
-          }
-        }
-      };
-      if (thumbObserver) thumbObserver.observe(media);
-      else media._load();
-    }
-
-    media.addEventListener("click", () => openViewer(list, list.indexOf(file)));
+    media.addEventListener("click", () => openViewer(card._list, card._list.indexOf(file)));
     const more = $(".card__more", card);
     more.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1270,7 +1332,7 @@
     onLongPress(card, (pt, isMouse) => openFileMenu(file, more, isMouse ? pt : null));
 
     // Arrastrar (escritorio): reordenar o soltar sobre una carpeta
-    if (!device.coarse && state.path !== "") {
+    if (!device.coarse && parentOf(file.path)) {
       card.draggable = true;
       card.addEventListener("dragstart", (e) => {
         e.dataTransfer.effectAllowed = "move";
@@ -1287,6 +1349,47 @@
       });
     }
     return card;
+  }
+
+  // Vista previa al dejar el ratón encima (solo escritorio). El reproductor se crea
+  // en ese momento y se libera al salir: nunca hay más de uno en la galería.
+  function setupHoverPreview(card, media, file) {
+    let timer = null;
+    let vid = null;
+    const stop = () => {
+      clearTimeout(timer);
+      card.classList.remove("is-previewing");
+      if (vid) releaseVideo(vid);
+      vid = null;
+    };
+    card.addEventListener("mouseenter", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (state.viewer || !card.isConnected) return;
+        vid = document.createElement("video");
+        vid.className = "card__hover";
+        vid.muted = true;
+        vid.loop = true;
+        vid.playsInline = true;
+        vid.disablePictureInPicture = true;
+        vid.tabIndex = -1;
+        vid.setAttribute("aria-hidden", "true");
+        vid.addEventListener("playing", () => card.classList.add("is-previewing"), { once: true });
+        vid.src = file.playUrl || file.url;
+        media.prepend(vid);
+        vid.play().catch(() => {});
+      }, 350);
+    });
+    card.addEventListener("mouseleave", stop);
+    media.addEventListener("click", stop);
+  }
+
+  // Detiene la descarga y libera el decodificador
+  function releaseVideo(vid) {
+    vid.pause();
+    vid.removeAttribute("src");
+    vid.load();
+    vid.remove();
   }
 
   // ----- Reordenar por arrastre -----
@@ -1331,9 +1434,11 @@
     const order = $$("#mediaGrid .card").map((c) => c.dataset.path);
     const byPath = new Map(state.files.map((f) => [f.path, f]));
     state.files = order.map((p) => byPath.get(p)).filter(Boolean);
-    state.cache.set(state.path, Promise.resolve(state.files));
+    state.byFolder.set(state.path, state.files);
+    librarySeq++;
     try {
       await api.post("/api/order", { folder: state.path, order });
+      changed();
       toast({ title: "Orden guardado", variant: "success", duration: 1800 });
     } catch (e) {
       errorToast(e, "No se pudo guardar el orden");
@@ -1400,8 +1505,9 @@
     const key = parentOf(path);
     state.folderOrder[key] = arr.map((n) => n.path);
     store.set("pcu_folder_order", state.folderOrder);
+    rebuildFlat();
     renderTree();
-    if (state.path === key) renderView();
+    if ((state.path || "") === key) renderView();
   }
 
   // =========================================================
@@ -1429,10 +1535,11 @@
     return "";
   }
 
-  async function refreshTree() {
-    await loadTree();
-    renderTree();
-    renderCrumbs();
+  // Espera a tener los datos nuevos (cambios que alteran el árbol de carpetas)
+  async function syncNow() {
+    librarySeq++;
+    libraryText = "";
+    await refreshLibrary();
   }
 
   function createFolderDialog(parent = state.path || "") {
@@ -1462,8 +1569,7 @@
         }
         const res = await api.post("/api/folders", { parent: d.form.parent.value, name });
         if (d.form.parent.value) state.treeOpen.add(d.form.parent.value);
-        await refreshTree();
-        loadStats();
+        await syncNow();
         toast({ title: "Carpeta creada", message: name, variant: "success" });
         go(res.path);
       },
@@ -1498,8 +1604,7 @@
         }
         store.set("pcu_folder_order", state.folderOrder);
         state.treeOpen = new Set([...state.treeOpen].map(remap));
-        state.cache.clear();
-        await refreshTree();
+        await syncNow();
         toast({ title: "Carpeta renombrada", message: name, variant: "success" });
         const cur = state.path || "";
         if (cur === node.path || cur.startsWith(node.path + "/")) go(remap(cur));
@@ -1517,9 +1622,7 @@
       confirmText: "Eliminar definitivamente",
       onConfirm: async () => {
         await api.del(`/api/folder?${api.q({ path: node.path })}`);
-        state.cache.clear();
-        await refreshTree();
-        loadStats();
+        await syncNow();
         toast({ title: "Carpeta eliminada", message: node.name, variant: "success" });
         const cur = state.path || "";
         if (cur === node.path || cur.startsWith(node.path + "/")) go(parentOf(node.path));
@@ -1534,7 +1637,7 @@
   const isMedia = (f) => f.type === "image" || f.type === "video";
 
   function updateFileEverywhere(oldPath, patch) {
-    for (const f of state.files) if (f.path === oldPath) Object.assign(f, patch);
+    for (const f of filesIn(parentOf(oldPath))) if (f.path === oldPath) Object.assign(f, patch);
     if (state.viewer) for (const f of state.viewer.list) if (f.path === oldPath) Object.assign(f, patch);
   }
 
@@ -1548,7 +1651,7 @@
         store.set("pcu_file_meta", state.localMeta);
       }
       updateFileEverywhere(oldPath, { name: res.name, path: res.path, url: res.url });
-      invalidate(parentOf(oldPath));
+      changed();
       return true;
     } catch (e) {
       if (e.status === 409 && !overwrite) {
@@ -1612,9 +1715,11 @@
         delete state.localMeta[file.path];
         store.set("pcu_file_meta", state.localMeta);
       }
-      invalidate(src, dest);
-      state.files = state.files.filter((f) => f.path !== file.path);
+      removeLocal(file);
+      Object.assign(file, { path: res.path, url: res.url });
+      state.byFolder.set(dest || "", [file, ...filesIn(dest)]);
       if (state.viewer) closeViewer();
+      changed();
       rerenderAfterChange();
       const destName = dest ? nameOf(dest) : "Biblioteca";
       toast({
@@ -1674,8 +1779,8 @@
           delete state.localMeta[file.path];
           store.set("pcu_file_meta", state.localMeta);
         }
-        invalidate(parentOf(file.path));
-        state.files = state.files.filter((f) => f.path !== file.path);
+        removeLocal(file);
+        changed();
         if (state.viewer) {
           const v = state.viewer;
           v.list = v.list.filter((f) => f.path !== file.path);
@@ -1686,20 +1791,17 @@
           }
         }
         rerenderAfterChange();
-        loadStats();
         toast({ title: "Archivo eliminado", message: file.name, variant: "success" });
       },
     });
   }
 
-  function rerenderAfterChange() {
-    if (state.path) {
-      state.cache.set(state.path, Promise.resolve(state.files));
-      renderFolder($("#view"));
-    } else {
-      renderView();
-    }
+  function removeLocal(file) {
+    const folder = parentOf(file.path);
+    state.byFolder.set(folder, filesIn(folder).filter((f) => f.path !== file.path));
   }
+
+  const rerenderAfterChange = () => renderView();
 
   async function copyLink(file) {
     try {
@@ -1733,8 +1835,8 @@
     return MIME[String(file.name).split(".").pop().toLowerCase()] || "application/octet-stream";
   }
 
-  async function fetchBlob(url) {
-    const res = await fetch(url, { mode: "cors", credentials: "omit" });
+  async function fetchBlob(url, signal) {
+    const res = await fetch(url, { mode: "cors", credentials: "omit", signal });
     if (!res.ok) throw new Error(`No se pudo obtener el archivo (HTTP ${res.status})`);
     const type = res.headers.get("content-type") || "";
     if (/^text\/html/i.test(type)) throw new Error("El servidor devolvió una página en lugar del archivo");
@@ -1749,14 +1851,16 @@
       blobCache.set(file.url, hit); // LRU
       return hit.promise;
     }
-    const entry = { file: null, size: file.size || 0 };
+    const abort = new AbortController();
+    const entry = { file: null, size: file.size || 0, abort };
     entry.promise = (async () => {
       let out;
       try {
-        out = await fetchBlob(file.url);
-      } catch (_) {
+        out = await fetchBlob(file.url, abort.signal);
+      } catch (e) {
+        if (e.name === "AbortError") throw e;
         // Respaldo en el mismo origen (si el bucket no permite CORS)
-        out = await fetchBlob(`/api/download-proxy?${api.q({ path: file.path })}`);
+        out = await fetchBlob(`/api/download-proxy?${api.q({ path: file.path })}`, abort.signal);
       }
       if (!out.blob.size && file.size > 0) throw new Error("El archivo descargado está vacío");
       const f = new File([out.blob], file.name || "archivo", {
@@ -1767,7 +1871,9 @@
       entry.size = f.size;
       return f;
     })();
-    entry.promise.catch(() => blobCache.delete(file.url));
+    entry.promise.catch(() => {
+      if (blobCache.get(file.url) === entry) blobCache.delete(file.url);
+    });
     blobCache.set(file.url, entry);
     // Limitar memoria usada
     let total = 0;
@@ -1792,6 +1898,16 @@
     if (file.size && file.size > maxBytes) return;
     if (navigator.connection && navigator.connection.saveData) return;
     getOriginalFile(file).catch(() => {});
+  }
+
+  // Detiene precargas que ya no hacen falta (p. ej. al pasar a otro archivo)
+  function cancelPrefetch(except) {
+    if (busy.has("share") || busy.has("download")) return;
+    for (const [url, entry] of blobCache) {
+      if (entry.file || url === except) continue;
+      blobCache.delete(url);
+      entry.abort.abort();
+    }
   }
 
   const busy = new Set();
@@ -1964,12 +2080,10 @@
     const v = viewerEl();
     const media = $("#viewerMedia");
     const vid = $("video", media);
-    if (vid) {
-      vid.pause();
-      vid.removeAttribute("src");
-      vid.load();
-    }
+    if (vid) releaseVideo(vid);
     media.innerHTML = "";
+    clearTimeout(renderViewerItem._t);
+    cancelPrefetch();
     v.hidden = true;
     v.classList.remove("show-panel");
     state.viewer = null;
@@ -1995,27 +2109,49 @@
 
     const media = $("#viewerMedia");
     const old = $("video", media);
-    if (old) {
-      old.pause();
-      old.removeAttribute("src");
-      old.load();
-    }
+    if (old) releaseVideo(old);
+    cancelPrefetch(file.url);
     media.classList.remove("is-zoomed");
     media.innerHTML = '<div class="viewer__loader"><div class="spinner"></div></div>';
     const loader = $(".viewer__loader", media);
     const done = () => loader && loader.remove();
+    // La miniatura ya está en caché: se ve al instante mientras llega el resto
+    if (isMedia(file) && file.thumbUrl && Math.max(file.width || 0, file.height || 0) > 900) {
+      const ph = new Image();
+      ph.className = "viewer__ph";
+      ph.alt = "";
+      ph.src = file.thumbUrl;
+      media.prepend(ph);
+    }
+    const clearPh = () => {
+      const ph = $(".viewer__ph", media);
+      if (ph) ph.remove();
+    };
 
     if (file.type === "image") {
       const img = new Image();
       img.alt = file.name;
       img.decoding = "async";
-      img.onload = done;
+      img.onload = () => {
+        done();
+        clearPh();
+      };
       img.onerror = () => {
         done();
         media.innerHTML = `<div class="viewer__doc">${I.alert}<strong>No se pudo cargar la imagen</strong></div>`;
       };
-      img.src = file.url;
-      img.addEventListener("click", () => media.classList.toggle("is-zoomed"));
+      img.src = file.previewUrl || file.url;
+      img.addEventListener("click", () => {
+        const zoomed = media.classList.toggle("is-zoomed");
+        // Al ampliar se carga el original a máxima calidad
+        if (zoomed && file.previewUrl && !img._full) {
+          img._full = new Image();
+          img._full.onload = () => {
+            if (img.isConnected) img.src = file.url;
+          };
+          img._full.src = file.url;
+        }
+      });
       media.appendChild(img);
     } else if (file.type === "video") {
       const vid = document.createElement("video");
@@ -2023,13 +2159,24 @@
       vid.playsInline = true;
       vid.preload = "auto";
       vid.setAttribute("controlsList", "nodownload");
-      vid.addEventListener("loadeddata", done, { once: true });
+      if (file.previewUrl) vid.poster = file.previewUrl;
+      vid.addEventListener("loadeddata", () => {
+        done();
+        clearPh();
+      }, { once: true });
       vid.addEventListener("error", () => {
+        if (!vid.isConnected) return;
+        if (vid.src !== file.url) {
+          vid.src = file.url; // respaldo: el original
+          vid.play().catch(() => {});
+          return;
+        }
         done();
         media.innerHTML = `<div class="viewer__doc">${I.alert}<strong>No se pudo reproducir el video</strong><span>Prueba a descargarlo para verlo en tu dispositivo.</span></div>`;
       });
-      vid.src = file.url;
+      vid.src = file.playUrl || file.url;
       media.appendChild(vid);
+      ensureDerived(file, { stream: true });
       vid.play().catch(() => {});
     } else if (/\.pdf$/i.test(file.name) && !device.isMobile) {
       const fr = document.createElement("iframe");
@@ -2047,14 +2194,20 @@
     }
 
     fillViewerPanel(file);
-    // Precarga de vecinos (imágenes) y del archivo para compartir
-    [list[index + 1], list[index - 1]].forEach((n) => {
-      if (n && n.type === "image") new Image().src = n.url;
-    });
+    // Precarga de los vecinos y del archivo para compartir,
+    // sin competir con lo que se está viendo
     clearTimeout(renderViewerItem._t);
-    renderViewerItem._t = setTimeout(() => {
-      if (currentFile() === file) prefetchForShare(file, device.isMobile ? 40 * 1024 * 1024 : 60 * 1024 * 1024);
-    }, 700);
+    const warmUp = () => {
+      if (currentFile() !== file) return;
+      for (const n of [list[index + 1], list[index - 1]]) {
+        const src = n && isMedia(n) && (n.previewUrl || thumbSrc(n));
+        if (src) new Image().src = src;
+      }
+      prefetchForShare(file, 25 * 1024 * 1024);
+    };
+    const playing = $("video", media);
+    if (playing) playing.addEventListener("canplaythrough", () => (renderViewerItem._t = setTimeout(warmUp, 800)), { once: true });
+    else renderViewerItem._t = setTimeout(warmUp, 500);
   }
 
   function fillViewerPanel(file) {
@@ -2114,10 +2267,9 @@
           store.set("pcu_file_meta", state.localMeta);
         }
       }
-      invalidate(parentOf(file.path));
-      if (state.path) state.cache.set(state.path, Promise.resolve(state.files));
-      renderViewerItemMetaOnly(file);
-      if (state.path) renderFolder($("#view"));
+      changed();
+      renderViewerItemMetaOnly(currentFile() || file);
+      renderView();
       toast({ title: "Cambios guardados", variant: "success" });
       if (device.narrow) togglePanel(false);
     } catch (er) {
@@ -2238,6 +2390,7 @@
       if (initialFiles) addDraftFiles(initialFiles);
       return;
     }
+    loadFirebase();
     const dest = destPath != null ? destPath : state.path || "";
     const body = el(`
       <div style="display:contents">
@@ -2375,7 +2528,7 @@
   }
 
   // Cola de subidas con progreso
-  const uploads = { jobs: [], running: 0, dest: new Set() };
+  const uploads = { jobs: [], running: 0 };
 
   function startUploads(items, dest) {
     const tray = $("#uploads");
@@ -2456,7 +2609,6 @@
         .then(() => {
           job.state = "done";
           job.progress = 1;
-          uploads.dest.add(job.dest);
         })
         .catch((e) => {
           job.state = "error";
@@ -2465,7 +2617,7 @@
         .finally(() => {
           uploads.running--;
           renderTray();
-          refreshAfterUpload(job.dest);
+          changed();
           if (!uploads.jobs.some((j) => j.state === "queued" || j.state === "running")) finishUploads();
           else pumpUploads();
         });
@@ -2473,19 +2625,10 @@
     renderTray();
   }
 
-  let refreshTimer = null;
-  function refreshAfterUpload(dest) {
-    invalidate(dest);
-    clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(() => {
-      if ((state.path || "") === dest && !state.viewer) renderView();
-    }, 400);
-  }
 
   function finishUploads() {
     const failed = uploads.jobs.filter((j) => j.state === "error");
     const okN = uploads.jobs.length - failed.length;
-    loadStats();
     if (failed.length) {
       toast({
         title: `${failed.length} archivo(s) no se pudieron subir`,
@@ -2511,8 +2654,22 @@
     }
   }
 
+  // El SDK de Firebase solo se necesita para subir: no retrasa la apertura de la app
+  let firebaseLoad = null;
+  function loadFirebase() {
+    if (!firebaseLoad) {
+      firebaseLoad = import(`/firebase.js?v=${VERSION}`)
+        .then(() => window.pcuFirebase)
+        .catch(() => {
+          firebaseLoad = null;
+          return null;
+        });
+    }
+    return firebaseLoad;
+  }
+
   async function runUpload(job) {
-    const fb = window.pcuFirebase;
+    const fb = await loadFirebase();
     const storageName = `${Date.now()}_${job.name}`;
     const path = job.dest ? `${job.dest}/${storageName}` : storageName;
     const mimetype = job.file.type || MIME[String(job.file.name).split(".").pop().toLowerCase()] || "application/octet-stream";
@@ -2524,7 +2681,7 @@
         scheduleTrayRender();
       });
       const url = await promise;
-      await api.post("/api/register-file", {
+      const saved = await api.post("/api/register-file", {
         name: job.name,
         path,
         url,
@@ -2533,6 +2690,7 @@
         folder: job.dest,
         description: job.description,
       });
+      prepareUploaded(saved.id, mimetype);
       return;
     }
     // Respaldo: subir a través del servidor
@@ -2554,6 +2712,7 @@
         } catch (_) {}
         if (xhr.status >= 200 && xhr.status < 300) {
           const saved = data.files && data.files[0];
+          if (saved) prepareUploaded(saved.id, mimetype);
           if (saved && job.description) {
             api.post("/api/file/description", { path: saved.path, description: job.description }).catch(() => {});
           }
@@ -2563,6 +2722,13 @@
       xhr.onerror = () => reject(new Error("Error de red durante la subida"));
       xhr.send(form);
     });
+  }
+
+  // Prepara miniatura y versión para ver en línea nada más subir
+  function prepareUploaded(id, mimetype) {
+    if (!id) return;
+    enqueueDerive(id, "thumb");
+    if (mimetype.startsWith("video/")) enqueueDerive(id, "stream");
   }
 
   // Avisar antes de cerrar con subidas en curso
@@ -2742,8 +2908,7 @@
             : { title: "Sin conexión", message: "Algunas acciones no estarán disponibles.", variant: "error" },
         );
         if (on) {
-          state.cache.clear();
-          refreshTree().then(renderView).catch(() => {});
+          refreshLibrary().catch(() => {});
         }
       }
     };
@@ -2756,16 +2921,26 @@
   // Arranque
   // =========================================================
   let splashGone = false;
-  const bootAt = Date.now();
   function hideSplash() {
     if (splashGone) return;
     splashGone = true;
     const s = $("#splash");
-    const wait = Math.max(0, 350 - (Date.now() - bootAt));
-    setTimeout(() => {
-      s.classList.add("is-hidden");
-      setTimeout(() => s.remove(), 450);
-    }, wait);
+    s.classList.add("is-hidden");
+    setTimeout(() => s.remove(), 450);
+  }
+
+  function showLoadError(e) {
+    const view = $("#view");
+    view.innerHTML = emptyHtml({
+      icon: I.alert,
+      title: "No se pudo cargar la biblioteca",
+      text: e.message,
+      actions: `<button class="btn btn--ghost" data-retry>${I.refresh}<span>Reintentar</span></button>`,
+    });
+    $("[data-retry]", view).addEventListener("click", () => {
+      route();
+      refreshLibrary().catch(showLoadError);
+    });
   }
 
   function setupChrome() {
@@ -2828,24 +3003,23 @@
     setupInstall();
     setupNetwork();
     setupServiceWorker();
-    setTimeout(hideSplash, 2500);
 
-    // Si la app se abre sin ruta, primero muestra Inicio con esqueletos
-    state.path = pathFromHash();
-    renderTree();
-    renderCrumbs();
-    if (!state.path) renderHome($("#view"));
+    restoreLibrary(); // datos de la última visita, al instante
+    route();
+    document.addEventListener("visibilitychange", () => refreshIfStale());
+    // Analítica y SDK de subida, cuando ya no compiten con la galería
+    setTimeout(loadFirebase, 6000);
 
-    loadStats();
     try {
-      await loadTree();
+      await refreshLibrary();
+      if (state.treeLoaded && state.path && !findNode(state.path) && !filesIn(state.path).length) go("");
     } catch (e) {
-      state.treeLoaded = true;
-      state.tree = [];
-      errorToast(e, "No se pudieron cargar las carpetas");
+      if (state.treeLoaded) {
+        errorToast(e, "Mostrando la última copia guardada");
+      } else {
+        showLoadError(e);
+      }
     }
-    state.path = null;
-    await route();
 
     // Acceso directo del icono instalado: «Subir archivos»
     const params = new URLSearchParams(location.search);

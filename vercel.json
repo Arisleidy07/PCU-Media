@@ -6,6 +6,16 @@
       "use": "@vercel/node"
     },
     {
+      "src": "api/derive.js",
+      "use": "@vercel/node",
+      "config": {
+        "includeFiles": [
+          "node_modules/ffmpeg-static/ffmpeg"
+        ],
+        "maxLambdaSize": "250mb"
+      }
+    },
+    {
       "src": "index.html",
       "use": "@vercel/static"
     },
@@ -92,6 +102,23 @@
     {
       "src": "/arovia/terms/?",
       "dest": "/arovia/terms.html"
+    },
+    {
+      "src": "/(app|firebase)\\.js|/styles\\.css",
+      "has": [
+        {
+          "type": "query",
+          "key": "v"
+        }
+      ],
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      },
+      "continue": true
+    },
+    {
+      "src": "/api/derive/?",
+      "dest": "/api/derive.js"
     },
     {
       "src": "/api/(.*)",

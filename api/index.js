@@ -4,28 +4,10 @@ const multer = require("multer");
 const cors = require("cors");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
+const { getFirebase, firebaseUrl, getDownloadUrl, ORIGINAL_CACHE } = require("../lib/firebase");
+const { deleteDerivatives, publicDerived } = require("../lib/derived");
 
 // ---------- Helpers ----------
-
-// URL de descarga permanente de Firebase Storage (con token)
-function firebaseUrl(bucketName, filePath, token) {
-  return `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(filePath)}?alt=media&token=${token}`;
-}
-
-// Obtiene (o crea) la URL de descarga con token de un archivo existente
-async function getDownloadUrl(fileRef) {
-  const [metadata] = await fileRef.getMetadata();
-  const token =
-    metadata.metadata && metadata.metadata.firebaseStorageDownloadTokens;
-  if (token) {
-    return firebaseUrl(fileRef.bucket.name, fileRef.name, String(token).split(",")[0]);
-  }
-  const newToken = crypto.randomUUID();
-  await fileRef.setMetadata({
-    metadata: { firebaseStorageDownloadTokens: newToken },
-  });
-  return firebaseUrl(fileRef.bucket.name, fileRef.name, newToken);
-}
 
 // Nombre válido para archivo o carpeta (sin separadores ni nombres reservados)
 function validName(name) {
@@ -65,6 +47,15 @@ async function commitInChunks(docs, apply) {
     docs.slice(i, i + 450).forEach((d) => apply(batch, d));
     await batch.commit();
   }
+}
+
+// Procesa una lista con varias tareas a la vez (sin saturar Storage)
+async function mapLimit(items, limit, fn) {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) await fn(items[next++]);
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }
 
 // Clave del documento de orden personalizado.
@@ -127,89 +118,13 @@ function pathFromStorageUrl(url) {
 const app = express();
 app.disable("x-powered-by");
 
-// ---------- Firebase Admin (inicialización perezosa) ----------
+// ---------- Firebase Admin (inicialización perezosa, compartida en lib/firebase.js) ----------
 let bucket, db;
-let corsConfigured = false;
-
-async function configureBucketCors() {
-  if (corsConfigured || !bucket) return;
-  corsConfigured = true;
-  try {
-    const origins = process.env.STORAGE_CORS_ORIGINS
-      ? process.env.STORAGE_CORS_ORIGINS.split(",").map((s) => s.trim())
-      : ["*"];
-    await bucket.setCorsConfiguration([
-      {
-        origin: origins,
-        method: ["GET", "HEAD", "POST", "PUT", "DELETE"],
-        responseHeader: [
-          "Content-Type",
-          "Content-Disposition",
-          "Content-Length",
-          "Content-Range",
-          "Accept-Ranges",
-          "Cache-Control",
-          "Expires",
-          "Last-Modified",
-          "ETag",
-          "Range",
-          "x-goog-resumable",
-          "x-goog-upload-status",
-          "x-goog-upload-command",
-          "x-goog-upload-protocol",
-          "x-goog-upload-offset",
-          "x-goog-upload-url",
-          "x-goog-upload-content-type",
-          "x-goog-upload-content-length",
-          "x-firebase-storage-version",
-          "x-firebase-gmpid",
-        ],
-        maxAgeSeconds: 3600,
-      },
-    ]);
-  } catch (error) {
-    corsConfigured = false;
-    console.error("Could not configure Storage CORS:", error.message);
-  }
-}
-
-function initFirebase() {
-  if (admin.apps.length) {
-    bucket = admin.storage().bucket();
-    db = admin.firestore();
-    configureBucketCors();
-    return;
-  }
-
-  const projectId = process.env.FIREBASE_PROJECT_ID;
-  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-  const privateKeyRaw = process.env.FIREBASE_PRIVATE_KEY;
-  const storageBucket = process.env.FIREBASE_STORAGE_BUCKET;
-
-  if (!projectId || !clientEmail || !privateKeyRaw || !storageBucket) {
-    throw new Error(
-      "Faltan variables de entorno de Firebase Admin (FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY, FIREBASE_STORAGE_BUCKET).",
-    );
-  }
-
-  admin.initializeApp({
-    credential: admin.credential.cert({
-      projectId,
-      clientEmail,
-      privateKey: privateKeyRaw.replace(/\\n/g, "\n"),
-    }),
-    storageBucket,
-  });
-
-  bucket = admin.storage().bucket();
-  db = admin.firestore();
-  configureBucketCors();
-}
 
 app.use((req, res, next) => {
   if (!bucket || !db) {
     try {
-      initFirebase();
+      ({ bucket, db } = getFirebase());
     } catch (error) {
       console.error("Firebase init error:", error.message);
       return res
@@ -310,6 +225,7 @@ app.post(
           resumable: false,
           metadata: {
             contentType: file.mimetype,
+            cacheControl: ORIGINAL_CACHE,
             metadata: { firebaseStorageDownloadTokens: token },
           },
         });
@@ -326,8 +242,9 @@ app.post(
           uploadDate: admin.firestore.FieldValue.serverTimestamp(),
           type: typeFromMime(file.mimetype),
         };
-        await db.collection("files").add(fileDoc);
+        const ref = await db.collection("files").add(fileDoc);
         uploadedFiles.push({
+          id: ref.id,
           name: original,
           path: filePath,
           url: publicUrl,
@@ -395,6 +312,49 @@ app.post("/register-file", async (req, res) => {
   }
 });
 
+// Datos de un archivo tal como los recibe el cliente
+function serializeFile(doc) {
+  const data = doc.data();
+  let modified = null;
+  if (data.uploadDate && data.uploadDate.toDate) {
+    modified = data.uploadDate.toDate().toISOString();
+  } else if (data.uploadDate) {
+    modified = data.uploadDate;
+  }
+  return {
+    id: doc.id,
+    name: data.name,
+    path: data.path,
+    url: data.url,
+    size: data.size || 0,
+    mimetype: data.mimetype || "application/octet-stream",
+    modified,
+    type: data.type || typeFromMime(data.mimetype),
+    description: data.description || "",
+    ...publicDerived(data),
+  };
+}
+
+// Más recientes primero y, encima, el orden personalizado si existe
+function sortFiles(files, order) {
+  files.sort((a, b) => {
+    if (!a.modified) return 1;
+    if (!b.modified) return -1;
+    return new Date(b.modified) - new Date(a.modified);
+  });
+  if (!order || !order.length) return false;
+  const idx = new Map();
+  order.forEach((k, i) => idx.set(String(k), i));
+  const rank = (f) =>
+    idx.has(f.path) ? idx.get(f.path) : idx.has(f.name) ? idx.get(f.name) : Infinity;
+  files.sort((a, b) => {
+    const ra = rank(a);
+    const rb = rank(b);
+    return ra === rb ? 0 : ra - rb;
+  });
+  return true;
+}
+
 // Listar archivos de una carpeta (aplica el orden personalizado guardado)
 app.get("/files", async (req, res) => {
   try {
@@ -403,55 +363,44 @@ app.get("/files", async (req, res) => {
       db.collection("files").where("folder", "==", folderPath).get(),
       readOrder(folderPath),
     ]);
-
-    const files = [];
-    snapshot.forEach((doc) => {
-      const data = doc.data();
-      let modified = null;
-      if (data.uploadDate && data.uploadDate.toDate) {
-        modified = data.uploadDate.toDate().toISOString();
-      } else if (data.uploadDate) {
-        modified = data.uploadDate;
-      }
-      files.push({
-        id: doc.id,
-        name: data.name,
-        path: data.path,
-        url: data.url,
-        size: data.size || 0,
-        mimetype: data.mimetype || "application/octet-stream",
-        modified,
-        type: data.type || typeFromMime(data.mimetype),
-        description: data.description || "",
-      });
-    });
-
-    files.sort((a, b) => {
-      if (!a.modified) return 1;
-      if (!b.modified) return -1;
-      return new Date(b.modified) - new Date(a.modified);
-    });
-
-    let orderApplied = false;
-    const order = saved.order;
-    if (order.length) {
-      const idx = new Map();
-      order.forEach((k, i) => idx.set(String(k), i));
-      const rank = (f) =>
-        idx.has(f.path) ? idx.get(f.path) : idx.has(f.name) ? idx.get(f.name) : Infinity;
-      files.sort((a, b) => {
-        const ra = rank(a);
-        const rb = rank(b);
-        if (ra === rb) return 0;
-        return ra - rb;
-      });
-      orderApplied = true;
-    }
-
+    const files = snapshot.docs.map(serializeFile);
+    const orderApplied = sortFiles(files, saved.order);
     res.json({ path: folderPath, files, orderApplied });
   } catch (error) {
     console.error("Error getting files:", error);
     res.status(500).json({ error: "No se pudieron cargar los archivos" });
+  }
+});
+
+// Biblioteca completa en una sola petición: carpetas y archivos ya ordenados.
+// Permite navegar entre carpetas sin volver a esperar al servidor.
+app.get("/library", async (req, res) => {
+  try {
+    const [folderSnap, fileSnap, orderSnap] = await Promise.all([
+      db.collection("folders").get(),
+      db.collection("files").get(),
+      db.collection("order").get(),
+    ]);
+    const orders = new Map();
+    orderSnap.forEach((d) => orders.set(d.id, d.data().order || []));
+    const orderFor = (folder) =>
+      orders.get(orderKey(folder)) || (folder ? orders.get(folder) : null) || [];
+
+    const byFolder = new Map();
+    fileSnap.forEach((doc) => {
+      const folder = doc.data().folder || "";
+      if (!byFolder.has(folder)) byFolder.set(folder, []);
+      byFolder.get(folder).push(serializeFile(doc));
+    });
+    const files = {};
+    for (const [folder, list] of byFolder) {
+      sortFiles(list, orderFor(folder));
+      files[folder] = list;
+    }
+    res.json({ folders: buildFolderTree(folderSnap), files });
+  } catch (error) {
+    console.error("Error getting library:", error);
+    res.status(500).json({ error: "No se pudo cargar la biblioteca" });
   }
 });
 
@@ -468,6 +417,7 @@ app.delete("/file", async (req, res) => {
         if (e && e.code !== 404) throw e;
       });
     await doc.ref.delete();
+    await deleteDerivatives(bucket, doc.id);
     res.json({ success: true });
   } catch (error) {
     console.error("Error deleting file:", error);
@@ -503,7 +453,10 @@ app.post("/file/rename", async (req, res) => {
         }
         const other = await findFileDoc({ path: newPath });
         await bucket.file(newPath).delete().catch(() => {});
-        if (other) await other.ref.delete();
+        if (other) {
+          await other.ref.delete();
+          await deleteDerivatives(bucket, other.id);
+        }
       }
       await bucket.file(oldPath).move(bucket.file(newPath));
     }
@@ -568,7 +521,10 @@ app.post("/file/move", async (req, res) => {
       }
       const other = await findFileDoc({ path: newPath });
       await bucket.file(newPath).delete().catch(() => {});
-      if (other) await other.ref.delete();
+      if (other) {
+          await other.ref.delete();
+          await deleteDerivatives(bucket, other.id);
+        }
     }
 
     await bucket.file(filePath).move(bucket.file(newPath));
@@ -631,13 +587,13 @@ app.post("/folder/rename", async (req, res) => {
     // 1) Mover objetos en Storage
     const [storageFiles] = await bucket.getFiles({ prefix: folderPath + "/" });
     const urlByNewPath = new Map();
-    for (const file of storageFiles) {
+    await mapLimit(storageFiles, 8, async (file) => {
       const target = replacePrefix(file.name, folderPath, newPath);
       await file.move(bucket.file(target));
       if (!target.endsWith("/.folder")) {
         urlByNewPath.set(target, await getDownloadUrl(bucket.file(target)));
       }
-    }
+    });
 
     // 2) Actualizar documentos de archivos (carpeta y subcarpetas)
     const fileDocs = await filesUnder(folderPath);
@@ -693,6 +649,7 @@ app.delete("/folder", async (req, res) => {
 
     const fileDocs = await filesUnder(folderPath);
     await commitInChunks(fileDocs, (batch, doc) => batch.delete(doc.ref));
+    await mapLimit(fileDocs, 8, (doc) => deleteDerivatives(bucket, doc.id));
 
     const allFolders = await db.collection("folders").get();
     const folderDocs = allFolders.docs.filter((d) => {
@@ -767,30 +724,34 @@ app.post("/folders", async (req, res) => {
 });
 
 // Árbol de carpetas
+function buildFolderTree(snapshot) {
+  const flat = [];
+  snapshot.forEach((doc) => {
+    const data = doc.data();
+    if (!data.path) return;
+    flat.push({
+      name: data.name,
+      path: data.path,
+      parent: data.parent || "",
+      children: [],
+    });
+  });
+  flat.sort((a, b) => a.path.split("/").length - b.path.split("/").length);
+
+  const map = {};
+  const roots = [];
+  for (const f of flat) map[f.path] = f;
+  for (const f of flat) {
+    if (f.parent && map[f.parent]) map[f.parent].children.push(f);
+    else roots.push(f);
+  }
+  return roots;
+}
+
 app.get("/folders", async (req, res) => {
   try {
     const snapshot = await db.collection("folders").get();
-    const flat = [];
-    snapshot.forEach((doc) => {
-      const data = doc.data();
-      if (!data.path) return;
-      flat.push({
-        name: data.name,
-        path: data.path,
-        parent: data.parent || "",
-        children: [],
-      });
-    });
-    flat.sort((a, b) => a.path.split("/").length - b.path.split("/").length);
-
-    const map = {};
-    const roots = [];
-    for (const f of flat) map[f.path] = f;
-    for (const f of flat) {
-      if (f.parent && map[f.parent]) map[f.parent].children.push(f);
-      else roots.push(f);
-    }
-    res.json({ root: "", name: "PCU Media", children: roots });
+    res.json({ root: "", name: "PCU Media", children: buildFolderTree(snapshot) });
   } catch (error) {
     console.error("Error getting folders:", error);
     res.status(500).json({ error: "No se pudieron cargar las carpetas" });

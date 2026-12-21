@@ -4,7 +4,7 @@
      sin ocupar memoria del dispositivo con videos)
    - Actualización controlada: la nueva versión espera hasta que el usuario pulse «Actualizar» */
 
-const VERSION = "2.0.0";
+const VERSION = "2.1.0";
 const SHELL_CACHE = `pcu-shell-${VERSION}`;
 const RUNTIME_CACHE = `pcu-runtime-${VERSION}`;
 
@@ -44,7 +44,7 @@ self.addEventListener("activate", (event) => {
         if (key.startsWith("pcu-") && !keep.has(key)) await caches.delete(key);
       }
       if (self.registration.navigationPreload) {
-        await self.registration.navigationPreload.enable().catch(() => {});
+        await self.registration.navigationPreload.disable().catch(() => {});
       }
       await self.clients.claim();
     })(),
@@ -65,16 +65,23 @@ self.addEventListener("fetch", (event) => {
   // Páginas públicas de AROVIA Studio: siempre directas a la red, fuera de la app
   if (url.origin === self.location.origin && url.pathname.startsWith("/arovia")) return;
 
-  // Navegación: red primero, con respaldo al shell en caché
+  // Abrir la app: al instante desde la caché; se actualiza por detrás para la próxima vez
   if (req.mode === "navigate") {
-    event.respondWith(networkFirstPage(event));
+    if (url.origin === self.location.origin && (url.pathname === "/" || url.pathname === "/index.html")) {
+      event.respondWith(openApp(event));
+    }
     return;
   }
 
   if (url.origin === self.location.origin) {
     if (url.pathname.startsWith("/api/")) return; // datos siempre frescos
     if (url.pathname === "/sw.js") return;
-    // Código e interfaz: red primero (nunca quedan versiones viejas), caché si no hay conexión
+    // Código con versión en la URL (?v=): su contenido no cambia, caché primero
+    if (url.searchParams.has("v")) {
+      event.respondWith(cacheFirst(req, SHELL_CACHE));
+      return;
+    }
+    // Resto del código: red primero (nunca quedan versiones viejas), caché si no hay conexión
     if (/\.(?:js|css|webmanifest)$/.test(url.pathname)) {
       event.respondWith(networkFirst(req, SHELL_CACHE));
       return;
@@ -92,23 +99,29 @@ self.addEventListener("fetch", (event) => {
   // Todo lo demás (Firebase Storage, etc.) va directo a la red
 });
 
-async function networkFirstPage(event) {
+async function openApp(event) {
   const cache = await caches.open(SHELL_CACHE);
-  try {
-    const preload = await event.preloadResponse;
-    const res = preload || (await fetchWithTimeout(event.request, 4000));
-    const path = new URL(event.request.url).pathname;
-    if (res && res.ok && (path === "/" || path === "/index.html")) {
-      cache.put("/index.html", res.clone()).catch(() => {});
-    }
+  const cached = await cache.match("/index.html");
+  const network = fetch("/index.html", { cache: "no-cache" }).then((res) => {
+    if (res.ok && !res.redirected) cache.put("/index.html", res.clone()).catch(() => {});
     return res;
-  } catch (_) {
-    return (
-      (await cache.match("/index.html")) ||
-      (await cache.match("/")) ||
-      new Response("Sin conexión", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } })
-    );
+  });
+  if (cached) {
+    event.waitUntil(network.catch(() => {}));
+    return cached;
   }
+  return network.catch(
+    () => new Response("Sin conexión", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } }),
+  );
+}
+
+async function cacheFirst(req, cacheName) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(req);
+  if (cached) return cached;
+  const res = await fetch(req);
+  if (res.ok) cache.put(req, res.clone()).catch(() => {});
+  return res;
 }
 
 async function networkFirst(req, cacheName) {

@@ -43,8 +43,14 @@
     <link rel="apple-touch-startup-image" href="/icons/splash/splash-1668x2388.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2)" />
     <link rel="apple-touch-startup-image" href="/icons/splash/splash-2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)" />
 
-    <link rel="preconnect" href="https://firebasestorage.googleapis.com" crossorigin />
-    <link rel="stylesheet" href="/styles.css?v=2.0.0" />
+    <link rel="preconnect" href="https://firebasestorage.googleapis.com" />
+    <link rel="preload" as="script" href="/app.js?v=2.1.0" />
+    <script>
+      // Pide los datos ya, en paralelo con el resto de la página
+      window.__pcuLibrary = fetch("/api/library");
+      window.__pcuLibrary.catch(function () {});
+    </script>
+    <link rel="stylesheet" href="/styles.css?v=2.1.0" />
   </head>
   <body>
     <!-- Pantalla de carga -->
@@ -91,7 +97,7 @@
           <div class="sidebar__meta">
             <span class="dot" id="netDot"></span>
             <span id="netLabel">Conectado</span>
-            <span class="sidebar__ver">v2.0</span>
+            <span class="sidebar__ver">v2.1</span>
           </div>
         </div>
       </aside>
@@ -240,7 +246,6 @@
     <input type="file" id="fileInput" multiple accept="image/*,video/*" hidden />
     <input type="file" id="cameraInput" accept="image/*,video/*" capture="environment" hidden />
 
-    <script type="module" src="/firebase.js?v=2.0.0"></script>
-    <script src="/app.js?v=2.0.0" defer></script>
+    <script src="/app.js?v=2.1.0" defer></script>
   </body>
 </html>

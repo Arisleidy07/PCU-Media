@@ -75,16 +75,24 @@ body {
   font-size: 15px;
   line-height: 1.45;
   color: var(--text);
-  background:
-    radial-gradient(1200px 600px at 85% -10%, rgba(74, 168, 255, 0.06), transparent 60%),
-    radial-gradient(900px 500px at -10% 0%, rgba(247, 195, 33, 0.045), transparent 60%),
-    var(--bg);
-  background-attachment: fixed;
+  background: transparent;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Fondo fijo en su propia capa: no se repinta al desplazar la página */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgba(74, 168, 255, 0.06), transparent 60%),
+    radial-gradient(900px 500px at -10% 0%, rgba(247, 195, 33, 0.045), transparent 60%),
+    var(--bg);
 }
 
 body.is-locked {
@@ -188,6 +196,9 @@ svg {
   gap: 14px;
   background: radial-gradient(70% 50% at 50% 45%, #141b29, var(--bg));
   transition: opacity 360ms var(--ease), visibility 360ms;
+}
+.splash {
+  pointer-events: none;
 }
 .splash.is-hidden {
   opacity: 0;
@@ -1152,6 +1163,14 @@ svg {
   background: linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, 0.55));
   pointer-events: none;
 }
+.card__media .card__hover {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.card.is-previewing .card__hover {
+  opacity: 1;
+}
 .card__play {
   position: absolute;
   left: 50%;
@@ -1499,6 +1518,20 @@ svg {
   color: var(--text);
   font-size: 16px;
   overflow-wrap: anywhere;
+}
+.viewer__media .viewer__ph {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+}
+.viewer__media video,
+.viewer__media img:not(.viewer__ph) {
+  position: relative;
 }
 .viewer__loader {
   position: absolute;
@@ -1887,6 +1920,9 @@ select.input option {
   position: fixed;
   inset: 0;
   z-index: 115;
+}
+.menu-layer:not(.is-sheet) {
+  pointer-events: none;
 }
 
 /* ---------- Subida ---------- */
@@ -2300,7 +2336,6 @@ select.input option {
   }
   body {
     font-size: 15px;
-    background-attachment: scroll;
   }
   .topbar {
     gap: 4px;
