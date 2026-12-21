@@ -1,0 +1,72 @@
+[
+  {
+    "id": "n1a",
+    "segundos": 84.9,
+    "duracion": 7.2
+  },
+  {
+    "id": "n2a",
+    "segundos": 130.6,
+    "duracion": 12.0
+  },
+  {
+    "id": "n3a",
+    "segundos": 87.1,
+    "duracion": 7.52
+  },
+  {
+    "id": "n4a",
+    "segundos": 86.3,
+    "duracion": 7.44
+  },
+  {
+    "id": "n5a",
+    "segundos": 110.5,
+    "duracion": 9.84
+  },
+  {
+    "id": "n6a",
+    "segundos": 98.8,
+    "duracion": 8.72
+  },
+  {
+    "id": "n7a",
+    "segundos": 99.7,
+    "duracion": 8.72
+  },
+  {
+    "id": "n1b",
+    "segundos": 82.9,
+    "duracion": 7.12
+  },
+  {
+    "id": "n2b",
+    "segundos": 125.7,
+    "duracion": 11.76
+  },
+  {
+    "id": "n3b",
+    "segundos": 91.5,
+    "duracion": 7.92
+  },
+  {
+    "id": "n4b",
+    "segundos": 94.2,
+    "duracion": 8.0
+  },
+  {
+    "id": "n5b",
+    "segundos": 108.0,
+    "duracion": 9.76
+  },
+  {
+    "id": "n6b",
+    "segundos": 94.2,
+    "duracion": 8.16
+  },
+  {
+    "id": "n7b",
+    "segundos": 99.3,
+    "duracion": 8.48
+  }
+]
